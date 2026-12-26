@@ -1,0 +1,2200 @@
+{
+ "data": [
+  {
+   "tripId": "20261222_13:24_de-DELFI_3529338026",
+   "when": "2026-12-22T13:48:00+00:00",
+   "plannedWhen": "2026-12-22T13:47:00+00:00",
+   "platform": "",
+   "plannedPlatform": "",
+   "direction": "Bergisch Gladbach (S)",
+   "line": {
+    "type": "line",
+    "id": "S11",
+    "fahrtNr": "032194",
+    "name": "S11",
+    "color": "f26522",
+    "textColor": "ffffff",
+    "mode": "SUBURBAN",
+    "product": "suburban"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 4,
+    "uuid": "51f22ba3-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Hbf",
+    "latitude": 50.942823,
+    "longitude": 6.959197,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "019859d4-8471-73cd-be5a-6ee6704dd00d",
+      "type": "motis",
+      "identifier": "nl-OpenOV_2993267",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943558,
+      "longitude": 6.9583154
+     },
+     {
+      "id": "01999e40-92e7-724a-9f56-0d0406f4adf0",
+      "type": "motis",
+      "identifier": "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_koln_hbf",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943214,
+      "longitude": 6.9586015
+     },
+     {
+      "id": "0199dc99-a48f-70a5-b5da-f1e5356bdf9d",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:72",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "019a1c49-42ae-7178-ad24-26d883722024",
+      "type": "de_db_ril100",
+      "identifier": "KK",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019a1c49-42b3-72ec-87ef-7fbc8d1c738c",
+      "type": "wikidata_id",
+      "identifier": "Q1954",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019b1b72-a94e-7069-967c-0b473fac8d95",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:74",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94323,
+      "longitude": 6.958332
+     },
+     {
+      "id": "019b1b72-a959-73e6-9a3c-ff2fff6f5620",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "019b1b72-a95e-7119-a725-5856cd2369bf",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "019ee02c-4077-7080-abd5-449a3bb4c020",
+      "type": "ifopt",
+      "identifier": "de:05315:11201",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019f7821-8bbc-72ff-980f-cf7c7ea76823",
+      "type": "motis",
+      "identifier": "eu-european-sleeper_8015458",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.959071
+     },
+     {
+      "id": "01a1816a-84e7-71a8-a537-15197d21eff0",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220858",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1816a-84f0-70a5-a99c-d70b223bbd8e",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220857",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1ed7c-d03c-7329-9e9f-916b8983c44b",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4250827",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a277f1-2444-7c76-9f91-423949ece748",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:76",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943333,
+      "longitude": 6.9585657
+     },
+     {
+      "id": "01a27d8e-07b6-7a6e-ac80-834fabe9bfdd",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4289485",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a2876d-feb3-7706-b4d7-e54f73378c9e",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "01a28ba1-4cba-76c8-9b0d-c5b24c27bb0b",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:73",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943195,
+      "longitude": 6.9582515
+     },
+     {
+      "id": "01a295f4-8a28-721c-ba74-098f90b0f011",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "01a29bfb-8bac-7a35-a96f-5e4e8eb1fa8b",
+      "type": "motis",
+      "identifier": "al-ShowMeBus_station-282",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.9590707
+     },
+     {
+      "id": "01a29bfb-8bb4-7a41-b91d-e061d17c9287",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:79",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943497,
+      "longitude": 6.958943
+     },
+     {
+      "id": "01a29bfb-8bbc-7581-8a2d-c86ec6da4314",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9e59daae-ecd8-4772-8759-9b14538a8d37",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9e59e267-7474-4878-894b-9ec27e258386",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:71",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943077,
+      "longitude": 6.957955
+     },
+     {
+      "id": "9e59e267-79f3-447f-a2f4-f733aa6a0222",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:76",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94332,
+      "longitude": 6.958548
+     },
+     {
+      "id": "9e59e267-7af3-4669-a0b6-788bf26e982a",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942574,
+      "longitude": 6.958647
+     },
+     {
+      "id": "9e59e267-7edf-403a-9765-f3624e705626",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:78",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94289,
+      "longitude": 6.959347
+     },
+     {
+      "id": "9e59e267-8018-44f6-b390-aa04497339c7",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:74",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943226,
+      "longitude": 6.958314
+     },
+     {
+      "id": "9e59e267-81aa-4582-a50a-fcd70a2a6d1c",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:73",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94319,
+      "longitude": 6.958233
+     },
+     {
+      "id": "9e59e267-842e-4fd3-9fb0-60a86f25c099",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:75",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943287,
+      "longitude": 6.958458
+     },
+     {
+      "id": "9e59e267-87ad-4c38-82c2-7afc05bc4a64",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:79",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943493,
+      "longitude": 6.958916
+     },
+     {
+      "id": "9ea52763-70a1-4f1f-af9b-9c2efa8154dd",
+      "type": "motis",
+      "identifier": "de-VBN_000008000207",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea52763-7a82-48c1-a962-b1ed09463a30",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:80",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94297,
+      "longitude": 6.959545
+     },
+     {
+      "id": "9ea52766-1c64-41b0-af62-d76a9750d96e",
+      "type": "motis",
+      "identifier": "be-sncb_8015458",
+      "name": "Köln Hbf (DE)",
+      "origin": "transitous",
+      "latitude": 50.94308,
+      "longitude": 6.95897
+     },
+     {
+      "id": "9ea5277c-5d3a-4fb0-a48b-67b685376429",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:77",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943394,
+      "longitude": 6.958701
+     },
+     {
+      "id": "9ea788a9-bf26-411e-8169-fb863e051b16",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201_G",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea788a9-ec0f-4263-ab2a-2e5effc86206",
+      "type": "motis",
+      "identifier": "eu-flixbus_5e24b585-a2eb-42ea-acf5-b1063555f002",
+      "name": "Cologne Central Station (FlixTrain)",
+      "origin": "transitous",
+      "latitude": 50.94321,
+      "longitude": 6.958598
+     },
+     {
+      "id": "9ea788a9-ed56-4dd1-a336-cc2842fddf7c",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9ea788a9-eeb2-4c74-be2a-f1a30445ec76",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     }
+    ],
+    "created_at": "2019-11-24T13:07:59+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 2767,
+    "uuid": "76dccf69-d264-40ce-b363-d02828a0e1da",
+    "name": "DB Regio NRW"
+   }
+  },
+  {
+   "tripId": "20261222_14:48_de-DELFI_3516351042",
+   "when": "2026-12-22T13:48:00+00:00",
+   "plannedWhen": "2026-12-22T13:48:00+00:00",
+   "platform": "3",
+   "plannedPlatform": "3",
+   "direction": "Köln Zollstock Südfriedhof",
+   "line": {
+    "type": "line",
+    "id": "133",
+    "fahrtNr": "340229",
+    "name": "133",
+    "color": "e30a18",
+    "textColor": "ffffff",
+    "mode": "BUS",
+    "product": "bus"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 168901002,
+    "uuid": "53cdcebb-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Breslauer Platz/Hbf",
+    "latitude": 50.94439,
+    "longitude": 6.958683,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "01973433-f965-7148-abd5-5462115f8831",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:25",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943356,
+      "longitude": 6.961018
+     },
+     {
+      "id": "0199517a-185f-7117-9c39-62183fbce705",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942898,
+      "longitude": 6.960458
+     },
+     {
+      "id": "019b6e4b-36b7-73c6-9af3-49d38cb07405",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:21_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943096,
+      "longitude": 6.960677
+     },
+     {
+      "id": "019b6e4b-3889-712e-99e4-9279bf9ff613",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:42",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943066,
+      "longitude": 6.960653
+     },
+     {
+      "id": "019b91ef-eebc-7148-ac4c-43b60738d118",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:11_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.944374,
+      "longitude": 6.958736
+     },
+     {
+      "id": "019ee02c-1623-7393-ad3b-0c9e4b162407",
+      "type": "ifopt",
+      "identifier": "de:05315:11212",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019ef332-ef4a-70fe-8208-7ba7b6747a5e",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a20300-b3e7-724e-8ce9-957ab9bdb31f",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:12_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94438,
+      "longitude": 6.958665
+     },
+     {
+      "id": "01a20300-b851-72d8-a9d2-d751923bf152",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G_G_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a24e86-e6d3-70dd-97db-c0fcb5062248",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:30_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960785
+     },
+     {
+      "id": "01a2679e-df9b-774b-a0f8-b2c5c2479231",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a26df4-aad6-7600-aa15-622dc31db609",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:34",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943295,
+      "longitude": 6.961189
+     },
+     {
+      "id": "01a26df4-aadf-7b26-8295-3961d95add07",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:33",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.960812
+     },
+     {
+      "id": "9ea69b0f-ae4a-4eb9-874e-be0d279f1e00",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:11",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942394,
+      "longitude": 6.961309
+     },
+     {
+      "id": "9ea69cfd-b36a-4033-98ef-ff5c85d4ca15",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:12",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94438,
+      "longitude": 6.958665
+     },
+     {
+      "id": "9ea6a5e9-7bd6-4b4f-b889-0bf17b260fe7",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:29",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960776
+     },
+     {
+      "id": "9ea6b13d-eb03-4b34-9be3-ac0811df7d95",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:28",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943356,
+      "longitude": 6.961018
+     },
+     {
+      "id": "9ea6dba6-b03d-463e-9808-d52dee785c47",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:26",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943565,
+      "longitude": 6.960883
+     },
+     {
+      "id": "9ea6dba6-b318-43c6-959e-11273fcae4be",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94304,
+      "longitude": 6.960526
+     },
+     {
+      "id": "9ea6dba6-b4b6-48b4-8994-c30e4377dbb2",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:30",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960785
+     },
+     {
+      "id": "9ea6dba6-b7d4-4ff2-acac-0c32099877f1",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:32",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94323,
+      "longitude": 6.960865
+     },
+     {
+      "id": "9ea6dbde-5724-43b6-8f0c-ee38451d9210",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:21",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942936,
+      "longitude": 6.960844
+     },
+     {
+      "id": "9ea7ef56-cfe2-484b-b0fa-9bc8ed0e2698",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:31",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94324,
+      "longitude": 6.960874
+     },
+     {
+      "id": "9ea81ac9-c3a3-4e4b-9a8e-4fb92ef7cd20",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:23",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943554,
+      "longitude": 6.960883
+     }
+    ],
+    "created_at": "2025-04-28T23:35:09+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 3028,
+    "uuid": "3bc6d5c3-e8a4-449c-b29b-fb1d8a49ab16",
+    "name": "Kölner Verkehrs-Betriebe"
+   }
+  },
+  {
+   "tripId": "20261222_14:37_de-DELFI_3525211911",
+   "when": "2026-12-22T13:48:00+00:00",
+   "plannedWhen": "2026-12-22T13:48:00+00:00",
+   "platform": "3",
+   "plannedPlatform": "3",
+   "direction": "Bonn Bad Godesberg Stadthalle",
+   "line": {
+    "type": "line",
+    "id": "16",
+    "fahrtNr": "90492",
+    "name": "16",
+    "color": "07ada5",
+    "textColor": "000000",
+    "mode": "TRAM",
+    "product": "tram"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 168901002,
+    "uuid": "53cdcebb-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Breslauer Platz/Hbf",
+    "latitude": 50.94439,
+    "longitude": 6.958683,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "01973433-f965-7148-abd5-5462115f8831",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:25",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943356,
+      "longitude": 6.961018
+     },
+     {
+      "id": "0199517a-185f-7117-9c39-62183fbce705",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942898,
+      "longitude": 6.960458
+     },
+     {
+      "id": "019b6e4b-36b7-73c6-9af3-49d38cb07405",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:21_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943096,
+      "longitude": 6.960677
+     },
+     {
+      "id": "019b6e4b-3889-712e-99e4-9279bf9ff613",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:42",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943066,
+      "longitude": 6.960653
+     },
+     {
+      "id": "019b91ef-eebc-7148-ac4c-43b60738d118",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:11_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.944374,
+      "longitude": 6.958736
+     },
+     {
+      "id": "019ee02c-1623-7393-ad3b-0c9e4b162407",
+      "type": "ifopt",
+      "identifier": "de:05315:11212",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019ef332-ef4a-70fe-8208-7ba7b6747a5e",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a20300-b3e7-724e-8ce9-957ab9bdb31f",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:12_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94438,
+      "longitude": 6.958665
+     },
+     {
+      "id": "01a20300-b851-72d8-a9d2-d751923bf152",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G_G_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a24e86-e6d3-70dd-97db-c0fcb5062248",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:30_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960785
+     },
+     {
+      "id": "01a2679e-df9b-774b-a0f8-b2c5c2479231",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22_G_G",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9431,
+      "longitude": 6.960659
+     },
+     {
+      "id": "01a26df4-aad6-7600-aa15-622dc31db609",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:34",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943295,
+      "longitude": 6.961189
+     },
+     {
+      "id": "01a26df4-aadf-7b26-8295-3961d95add07",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:33",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.960812
+     },
+     {
+      "id": "9ea69b0f-ae4a-4eb9-874e-be0d279f1e00",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:11",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942394,
+      "longitude": 6.961309
+     },
+     {
+      "id": "9ea69cfd-b36a-4033-98ef-ff5c85d4ca15",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:1:12",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94438,
+      "longitude": 6.958665
+     },
+     {
+      "id": "9ea6a5e9-7bd6-4b4f-b889-0bf17b260fe7",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:29",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960776
+     },
+     {
+      "id": "9ea6b13d-eb03-4b34-9be3-ac0811df7d95",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:28",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943356,
+      "longitude": 6.961018
+     },
+     {
+      "id": "9ea6dba6-b03d-463e-9808-d52dee785c47",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:26",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943565,
+      "longitude": 6.960883
+     },
+     {
+      "id": "9ea6dba6-b318-43c6-959e-11273fcae4be",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:22",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94304,
+      "longitude": 6.960526
+     },
+     {
+      "id": "9ea6dba6-b4b6-48b4-8994-c30e4377dbb2",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:30",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94315,
+      "longitude": 6.960785
+     },
+     {
+      "id": "9ea6dba6-b7d4-4ff2-acac-0c32099877f1",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:32",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94323,
+      "longitude": 6.960865
+     },
+     {
+      "id": "9ea6dbde-5724-43b6-8f0c-ee38451d9210",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:21",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.942936,
+      "longitude": 6.960844
+     },
+     {
+      "id": "9ea7ef56-cfe2-484b-b0fa-9bc8ed0e2698",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:31",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94324,
+      "longitude": 6.960874
+     },
+     {
+      "id": "9ea81ac9-c3a3-4e4b-9a8e-4fb92ef7cd20",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11212:2:23",
+      "name": "Köln Breslauer Platz/Hbf",
+      "origin": "transitous",
+      "latitude": 50.943554,
+      "longitude": 6.960883
+     }
+    ],
+    "created_at": "2025-04-28T23:35:09+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 3028,
+    "uuid": "3bc6d5c3-e8a4-449c-b29b-fb1d8a49ab16",
+    "name": "Kölner Verkehrs-Betriebe"
+   }
+  },
+  {
+   "tripId": "20261222_13:50_de-DELFI_3529376096",
+   "when": "2026-12-22T13:49:00+00:00",
+   "plannedWhen": "2026-12-22T13:49:00+00:00",
+   "platform": "",
+   "plannedPlatform": "",
+   "direction": "Hamm (Westf), Hauptbahnhof",
+   "line": {
+    "type": "line",
+    "id": "RE1 (26823)",
+    "fahrtNr": "026823",
+    "name": "RE1 (26823)",
+    "color": "c00000",
+    "textColor": "ffffff",
+    "mode": "REGIONAL_RAIL",
+    "product": "regional"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 4,
+    "uuid": "51f22ba3-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Hbf",
+    "latitude": 50.942823,
+    "longitude": 6.959197,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "019859d4-8471-73cd-be5a-6ee6704dd00d",
+      "type": "motis",
+      "identifier": "nl-OpenOV_2993267",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943558,
+      "longitude": 6.9583154
+     },
+     {
+      "id": "01999e40-92e7-724a-9f56-0d0406f4adf0",
+      "type": "motis",
+      "identifier": "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_koln_hbf",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943214,
+      "longitude": 6.9586015
+     },
+     {
+      "id": "0199dc99-a48f-70a5-b5da-f1e5356bdf9d",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:72",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "019a1c49-42ae-7178-ad24-26d883722024",
+      "type": "de_db_ril100",
+      "identifier": "KK",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019a1c49-42b3-72ec-87ef-7fbc8d1c738c",
+      "type": "wikidata_id",
+      "identifier": "Q1954",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019b1b72-a94e-7069-967c-0b473fac8d95",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:74",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94323,
+      "longitude": 6.958332
+     },
+     {
+      "id": "019b1b72-a959-73e6-9a3c-ff2fff6f5620",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "019b1b72-a95e-7119-a725-5856cd2369bf",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "019ee02c-4077-7080-abd5-449a3bb4c020",
+      "type": "ifopt",
+      "identifier": "de:05315:11201",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019f7821-8bbc-72ff-980f-cf7c7ea76823",
+      "type": "motis",
+      "identifier": "eu-european-sleeper_8015458",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.959071
+     },
+     {
+      "id": "01a1816a-84e7-71a8-a537-15197d21eff0",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220858",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1816a-84f0-70a5-a99c-d70b223bbd8e",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220857",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1ed7c-d03c-7329-9e9f-916b8983c44b",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4250827",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a277f1-2444-7c76-9f91-423949ece748",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:76",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943333,
+      "longitude": 6.9585657
+     },
+     {
+      "id": "01a27d8e-07b6-7a6e-ac80-834fabe9bfdd",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4289485",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a2876d-feb3-7706-b4d7-e54f73378c9e",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "01a28ba1-4cba-76c8-9b0d-c5b24c27bb0b",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:73",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943195,
+      "longitude": 6.9582515
+     },
+     {
+      "id": "01a295f4-8a28-721c-ba74-098f90b0f011",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "01a29bfb-8bac-7a35-a96f-5e4e8eb1fa8b",
+      "type": "motis",
+      "identifier": "al-ShowMeBus_station-282",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.9590707
+     },
+     {
+      "id": "01a29bfb-8bb4-7a41-b91d-e061d17c9287",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:79",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943497,
+      "longitude": 6.958943
+     },
+     {
+      "id": "01a29bfb-8bbc-7581-8a2d-c86ec6da4314",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9e59daae-ecd8-4772-8759-9b14538a8d37",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9e59e267-7474-4878-894b-9ec27e258386",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:71",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943077,
+      "longitude": 6.957955
+     },
+     {
+      "id": "9e59e267-79f3-447f-a2f4-f733aa6a0222",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:76",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94332,
+      "longitude": 6.958548
+     },
+     {
+      "id": "9e59e267-7af3-4669-a0b6-788bf26e982a",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942574,
+      "longitude": 6.958647
+     },
+     {
+      "id": "9e59e267-7edf-403a-9765-f3624e705626",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:78",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94289,
+      "longitude": 6.959347
+     },
+     {
+      "id": "9e59e267-8018-44f6-b390-aa04497339c7",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:74",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943226,
+      "longitude": 6.958314
+     },
+     {
+      "id": "9e59e267-81aa-4582-a50a-fcd70a2a6d1c",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:73",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94319,
+      "longitude": 6.958233
+     },
+     {
+      "id": "9e59e267-842e-4fd3-9fb0-60a86f25c099",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:75",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943287,
+      "longitude": 6.958458
+     },
+     {
+      "id": "9e59e267-87ad-4c38-82c2-7afc05bc4a64",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:79",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943493,
+      "longitude": 6.958916
+     },
+     {
+      "id": "9ea52763-70a1-4f1f-af9b-9c2efa8154dd",
+      "type": "motis",
+      "identifier": "de-VBN_000008000207",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea52763-7a82-48c1-a962-b1ed09463a30",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:80",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94297,
+      "longitude": 6.959545
+     },
+     {
+      "id": "9ea52766-1c64-41b0-af62-d76a9750d96e",
+      "type": "motis",
+      "identifier": "be-sncb_8015458",
+      "name": "Köln Hbf (DE)",
+      "origin": "transitous",
+      "latitude": 50.94308,
+      "longitude": 6.95897
+     },
+     {
+      "id": "9ea5277c-5d3a-4fb0-a48b-67b685376429",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:77",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943394,
+      "longitude": 6.958701
+     },
+     {
+      "id": "9ea788a9-bf26-411e-8169-fb863e051b16",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201_G",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea788a9-ec0f-4263-ab2a-2e5effc86206",
+      "type": "motis",
+      "identifier": "eu-flixbus_5e24b585-a2eb-42ea-acf5-b1063555f002",
+      "name": "Cologne Central Station (FlixTrain)",
+      "origin": "transitous",
+      "latitude": 50.94321,
+      "longitude": 6.958598
+     },
+     {
+      "id": "9ea788a9-ed56-4dd1-a336-cc2842fddf7c",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9ea788a9-eeb2-4c74-be2a-f1a30445ec76",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     }
+    ],
+    "created_at": "2019-11-24T13:07:59+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 3759,
+    "uuid": "47b7aeb4-ea75-49d3-a7a4-670e20fea7ac",
+    "name": "National Express"
+   }
+  },
+  {
+   "tripId": "20261222_13:34_nl-OpenOV_399188184",
+   "when": "2026-12-22T13:49:00+00:00",
+   "plannedWhen": "2026-12-22T13:49:00+00:00",
+   "platform": "",
+   "plannedPlatform": "",
+   "direction": "Amsterdam Centraal",
+   "line": {
+    "type": "line",
+    "id": "ICE 124",
+    "fahrtNr": "124",
+    "name": "ICE 124",
+    "color": null,
+    "textColor": null,
+    "mode": "HIGHSPEED_RAIL",
+    "product": "nationalExpress"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 4,
+    "uuid": "51f22ba3-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Hbf",
+    "latitude": 50.942823,
+    "longitude": 6.959197,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "019859d4-8471-73cd-be5a-6ee6704dd00d",
+      "type": "motis",
+      "identifier": "nl-OpenOV_2993267",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943558,
+      "longitude": 6.9583154
+     },
+     {
+      "id": "01999e40-92e7-724a-9f56-0d0406f4adf0",
+      "type": "motis",
+      "identifier": "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_koln_hbf",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943214,
+      "longitude": 6.9586015
+     },
+     {
+      "id": "0199dc99-a48f-70a5-b5da-f1e5356bdf9d",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:72",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "019a1c49-42ae-7178-ad24-26d883722024",
+      "type": "de_db_ril100",
+      "identifier": "KK",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019a1c49-42b3-72ec-87ef-7fbc8d1c738c",
+      "type": "wikidata_id",
+      "identifier": "Q1954",
+      "name": "Köln Hbf",
+      "origin": null,
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019b1b72-a94e-7069-967c-0b473fac8d95",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:74",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94323,
+      "longitude": 6.958332
+     },
+     {
+      "id": "019b1b72-a959-73e6-9a3c-ff2fff6f5620",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "019b1b72-a95e-7119-a725-5856cd2369bf",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "019ee02c-4077-7080-abd5-449a3bb4c020",
+      "type": "ifopt",
+      "identifier": "de:05315:11201",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "019f7821-8bbc-72ff-980f-cf7c7ea76823",
+      "type": "motis",
+      "identifier": "eu-european-sleeper_8015458",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.959071
+     },
+     {
+      "id": "01a1816a-84e7-71a8-a537-15197d21eff0",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220858",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1816a-84f0-70a5-a99c-d70b223bbd8e",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4220857",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a1ed7c-d03c-7329-9e9f-916b8983c44b",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4250827",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a277f1-2444-7c76-9f91-423949ece748",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:76",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943333,
+      "longitude": 6.9585657
+     },
+     {
+      "id": "01a27d8e-07b6-7a6e-ac80-834fabe9bfdd",
+      "type": "motis",
+      "identifier": "nl-OpenOV_4289485",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942738,
+      "longitude": 6.959011
+     },
+     {
+      "id": "01a2876d-feb3-7706-b4d7-e54f73378c9e",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     },
+     {
+      "id": "01a28ba1-4cba-76c8-9b0d-c5b24c27bb0b",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:73",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943195,
+      "longitude": 6.9582515
+     },
+     {
+      "id": "01a295f4-8a28-721c-ba74-098f90b0f011",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943134,
+      "longitude": 6.95809
+     },
+     {
+      "id": "01a29bfb-8bac-7a35-a96f-5e4e8eb1fa8b",
+      "type": "motis",
+      "identifier": "al-ShowMeBus_station-282",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.942783,
+      "longitude": 6.9590707
+     },
+     {
+      "id": "01a29bfb-8bb4-7a41-b91d-e061d17c9287",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:79",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.943497,
+      "longitude": 6.958943
+     },
+     {
+      "id": "01a29bfb-8bbc-7581-8a2d-c86ec6da4314",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9e59daae-ecd8-4772-8759-9b14538a8d37",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9e59e267-7474-4878-894b-9ec27e258386",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:71",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943077,
+      "longitude": 6.957955
+     },
+     {
+      "id": "9e59e267-79f3-447f-a2f4-f733aa6a0222",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:76",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94332,
+      "longitude": 6.958548
+     },
+     {
+      "id": "9e59e267-7af3-4669-a0b6-788bf26e982a",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:72",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.942574,
+      "longitude": 6.958647
+     },
+     {
+      "id": "9e59e267-7edf-403a-9765-f3624e705626",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:78",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94289,
+      "longitude": 6.959347
+     },
+     {
+      "id": "9e59e267-8018-44f6-b390-aa04497339c7",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:74",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943226,
+      "longitude": 6.958314
+     },
+     {
+      "id": "9e59e267-81aa-4582-a50a-fcd70a2a6d1c",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:73",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94319,
+      "longitude": 6.958233
+     },
+     {
+      "id": "9e59e267-842e-4fd3-9fb0-60a86f25c099",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:75",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943287,
+      "longitude": 6.958458
+     },
+     {
+      "id": "9e59e267-87ad-4c38-82c2-7afc05bc4a64",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:79",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943493,
+      "longitude": 6.958916
+     },
+     {
+      "id": "9ea52763-70a1-4f1f-af9b-9c2efa8154dd",
+      "type": "motis",
+      "identifier": "de-VBN_000008000207",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea52763-7a82-48c1-a962-b1ed09463a30",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:80",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94297,
+      "longitude": 6.959545
+     },
+     {
+      "id": "9ea52766-1c64-41b0-af62-d76a9750d96e",
+      "type": "motis",
+      "identifier": "be-sncb_8015458",
+      "name": "Köln Hbf (DE)",
+      "origin": "transitous",
+      "latitude": 50.94308,
+      "longitude": 6.95897
+     },
+     {
+      "id": "9ea5277c-5d3a-4fb0-a48b-67b685376429",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201:7:77",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.943394,
+      "longitude": 6.958701
+     },
+     {
+      "id": "9ea788a9-bf26-411e-8169-fb863e051b16",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11201_G",
+      "name": "Köln Hbf",
+      "origin": "transitous",
+      "latitude": 50.94303,
+      "longitude": 6.958729
+     },
+     {
+      "id": "9ea788a9-ec0f-4263-ab2a-2e5effc86206",
+      "type": "motis",
+      "identifier": "eu-flixbus_5e24b585-a2eb-42ea-acf5-b1063555f002",
+      "name": "Cologne Central Station (FlixTrain)",
+      "origin": "transitous",
+      "latitude": 50.94321,
+      "longitude": 6.958598
+     },
+     {
+      "id": "9ea788a9-ed56-4dd1-a336-cc2842fddf7c",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:77",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9434,
+      "longitude": 6.9587183
+     },
+     {
+      "id": "9ea788a9-eeb2-4c74-be2a-f1a30445ec76",
+      "type": "motis",
+      "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:75",
+      "name": "Köln Hauptbahnhof",
+      "origin": "transitous",
+      "latitude": 50.9433,
+      "longitude": 6.958485
+     }
+    ],
+    "created_at": "2019-11-24T13:07:59+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 4253,
+    "uuid": "97b6ed55-4af4-475a-b83a-66d24c831c00",
+    "name": "NS International"
+   }
+  },
+  {
+   "tripId": "20261222_14:21_de-DELFI_3516341075",
+   "when": "2026-12-22T13:50:00+00:00",
+   "plannedWhen": "2026-12-22T13:49:00+00:00",
+   "platform": "1",
+   "plannedPlatform": "1",
+   "direction": "Köln Niehl Sebastianstr.",
+   "line": {
+    "type": "line",
+    "id": "16",
+    "fahrtNr": "90284",
+    "name": "16",
+    "color": "07ada5",
+    "textColor": "000000",
+    "mode": "TRAM",
+    "product": "tram"
+   },
+   "cancelled": false,
+   "station": {
+    "id": 168901003,
+    "uuid": "53cdceea-8e7e-11f1-8f6c-e66fecdc9574",
+    "name": "Köln Dom/Hbf",
+    "latitude": 50.94179,
+    "longitude": 6.956706,
+    "time_offset": null,
+    "areas": [
+     {
+      "name": "Deutschland",
+      "default": false,
+      "adminLevel": 2
+     },
+     {
+      "name": "Köln",
+      "default": true,
+      "adminLevel": 6
+     }
+    ],
+    "identifiers": [
+     {
+      "id": "019ee028-d950-71b2-9db1-8e17c08dbd01",
+      "type": "ifopt",
+      "identifier": "de:05315:11211",
+      "name": null,
+      "origin": "DELFI Stops",
+      "latitude": null,
+      "longitude": null
+     },
+     {
+      "id": "01a20300-b347-7131-ab68-08fcca79ebb1",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:1:12_G",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941784,
+      "longitude": 6.956688
+     },
+     {
+      "id": "01a20300-b39e-7085-9cfe-57aed1bfd2e5",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:1:11_G",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94181,
+      "longitude": 6.957605
+     },
+     {
+      "id": "01a21ae1-2ac0-70ee-91d9-5d40e62b581b",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:2:22_G_G",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941658,
+      "longitude": 6.955494
+     },
+     {
+      "id": "01a24ec9-d87c-7978-8879-2ffaabea70ae",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:2:22_G",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941658,
+      "longitude": 6.955494
+     },
+     {
+      "id": "9ea69b0f-ac91-4b88-bfa1-2be04e930be1",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:1:11",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.94181,
+      "longitude": 6.957605
+     },
+     {
+      "id": "9ea69cfd-b494-4f2f-9113-7e92977cf7a0",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:1:12",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941784,
+      "longitude": 6.956688
+     },
+     {
+      "id": "9ea6a70b-d86b-4ea1-b32d-c4f6dbe8deb8",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:2:22",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941658,
+      "longitude": 6.955494
+     },
+     {
+      "id": "9eaad626-d77a-4764-893a-bc9a16c94e5d",
+      "type": "motis",
+      "identifier": "de-DELFI_de:05315:11211:2:21",
+      "name": "Köln Dom/Hbf",
+      "origin": "transitous",
+      "latitude": 50.941658,
+      "longitude": 6.955494
+     }
+    ],
+    "created_at": "2025-04-28T23:35:09+00:00"
+   },
+   "operator": {
+    "type": "operator",
+    "id": 3028,
+    "uuid": "3bc6d5c3-e8a4-449c-b29b-fb1d8a49ab16",
+    "name": "Kölner Verkehrs-Betriebe"
+   }
+  }
+ ],
+ "meta": {
+  "station": {
+   "id": 4,
+   "uuid": "51f22ba3-8e7e-11f1-8f6c-e66fecdc9574",
+   "name": "Köln Hbf",
+   "latitude": 50.942823,
+   "longitude": 6.959197,
+   "ibnr": null,
+   "rilIdentifier": null,
+   "identifiers": [
+    {
+     "id": "019859d4-8471-73cd-be5a-6ee6704dd00d",
+     "type": "motis",
+     "identifier": "nl-OpenOV_2993267",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943558,
+     "longitude": 6.9583154
+    },
+    {
+     "id": "01999e40-92e7-724a-9f56-0d0406f4adf0",
+     "type": "motis",
+     "identifier": "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_koln_hbf",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943214,
+     "longitude": 6.9586015
+    },
+    {
+     "id": "0199dc99-a48f-70a5-b5da-f1e5356bdf9d",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:72",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.943134,
+     "longitude": 6.95809
+    },
+    {
+     "id": "019a1c49-42ae-7178-ad24-26d883722024",
+     "type": "de_db_ril100",
+     "identifier": "KK",
+     "name": "Köln Hbf",
+     "origin": null,
+     "latitude": null,
+     "longitude": null
+    },
+    {
+     "id": "019a1c49-42b3-72ec-87ef-7fbc8d1c738c",
+     "type": "wikidata_id",
+     "identifier": "Q1954",
+     "name": "Köln Hbf",
+     "origin": null,
+     "latitude": null,
+     "longitude": null
+    },
+    {
+     "id": "019b1b72-a94e-7069-967c-0b473fac8d95",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:74",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.94323,
+     "longitude": 6.958332
+    },
+    {
+     "id": "019b1b72-a959-73e6-9a3c-ff2fff6f5620",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:75",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9433,
+     "longitude": 6.958485
+    },
+    {
+     "id": "019b1b72-a95e-7119-a725-5856cd2369bf",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2026_de:05315:11201:7:77",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9434,
+     "longitude": 6.9587183
+    },
+    {
+     "id": "019ee02c-4077-7080-abd5-449a3bb4c020",
+     "type": "ifopt",
+     "identifier": "de:05315:11201",
+     "name": null,
+     "origin": "DELFI Stops",
+     "latitude": null,
+     "longitude": null
+    },
+    {
+     "id": "019f7821-8bbc-72ff-980f-cf7c7ea76823",
+     "type": "motis",
+     "identifier": "eu-european-sleeper_8015458",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942783,
+     "longitude": 6.959071
+    },
+    {
+     "id": "01a1816a-84e7-71a8-a537-15197d21eff0",
+     "type": "motis",
+     "identifier": "nl-OpenOV_4220858",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942738,
+     "longitude": 6.959011
+    },
+    {
+     "id": "01a1816a-84f0-70a5-a99c-d70b223bbd8e",
+     "type": "motis",
+     "identifier": "nl-OpenOV_4220857",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942738,
+     "longitude": 6.959011
+    },
+    {
+     "id": "01a1ed7c-d03c-7329-9e9f-916b8983c44b",
+     "type": "motis",
+     "identifier": "nl-OpenOV_4250827",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942738,
+     "longitude": 6.959011
+    },
+    {
+     "id": "01a277f1-2444-7c76-9f91-423949ece748",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:76",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.943333,
+     "longitude": 6.9585657
+    },
+    {
+     "id": "01a27d8e-07b6-7a6e-ac80-834fabe9bfdd",
+     "type": "motis",
+     "identifier": "nl-OpenOV_4289485",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942738,
+     "longitude": 6.959011
+    },
+    {
+     "id": "01a2876d-feb3-7706-b4d7-e54f73378c9e",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:75",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9433,
+     "longitude": 6.958485
+    },
+    {
+     "id": "01a28ba1-4cba-76c8-9b0d-c5b24c27bb0b",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:73",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.943195,
+     "longitude": 6.9582515
+    },
+    {
+     "id": "01a295f4-8a28-721c-ba74-098f90b0f011",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:72",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943134,
+     "longitude": 6.95809
+    },
+    {
+     "id": "01a29bfb-8bac-7a35-a96f-5e4e8eb1fa8b",
+     "type": "motis",
+     "identifier": "al-ShowMeBus_station-282",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.942783,
+     "longitude": 6.9590707
+    },
+    {
+     "id": "01a29bfb-8bb4-7a41-b91d-e061d17c9287",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:79",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.943497,
+     "longitude": 6.958943
+    },
+    {
+     "id": "01a29bfb-8bbc-7581-8a2d-c86ec6da4314",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:77",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9434,
+     "longitude": 6.9587183
+    },
+    {
+     "id": "9e59daae-ecd8-4772-8759-9b14538a8d37",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94303,
+     "longitude": 6.958729
+    },
+    {
+     "id": "9e59e267-7474-4878-894b-9ec27e258386",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:71",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943077,
+     "longitude": 6.957955
+    },
+    {
+     "id": "9e59e267-79f3-447f-a2f4-f733aa6a0222",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:76",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94332,
+     "longitude": 6.958548
+    },
+    {
+     "id": "9e59e267-7af3-4669-a0b6-788bf26e982a",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:72",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.942574,
+     "longitude": 6.958647
+    },
+    {
+     "id": "9e59e267-7edf-403a-9765-f3624e705626",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:78",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94289,
+     "longitude": 6.959347
+    },
+    {
+     "id": "9e59e267-8018-44f6-b390-aa04497339c7",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:74",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943226,
+     "longitude": 6.958314
+    },
+    {
+     "id": "9e59e267-81aa-4582-a50a-fcd70a2a6d1c",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:73",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94319,
+     "longitude": 6.958233
+    },
+    {
+     "id": "9e59e267-842e-4fd3-9fb0-60a86f25c099",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:75",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943287,
+     "longitude": 6.958458
+    },
+    {
+     "id": "9e59e267-87ad-4c38-82c2-7afc05bc4a64",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:79",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943493,
+     "longitude": 6.958916
+    },
+    {
+     "id": "9ea52763-70a1-4f1f-af9b-9c2efa8154dd",
+     "type": "motis",
+     "identifier": "de-VBN_000008000207",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.94303,
+     "longitude": 6.958729
+    },
+    {
+     "id": "9ea52763-7a82-48c1-a962-b1ed09463a30",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:80",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94297,
+     "longitude": 6.959545
+    },
+    {
+     "id": "9ea52766-1c64-41b0-af62-d76a9750d96e",
+     "type": "motis",
+     "identifier": "be-sncb_8015458",
+     "name": "Köln Hbf (DE)",
+     "origin": "transitous",
+     "latitude": 50.94308,
+     "longitude": 6.95897
+    },
+    {
+     "id": "9ea5277c-5d3a-4fb0-a48b-67b685376429",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201:7:77",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.943394,
+     "longitude": 6.958701
+    },
+    {
+     "id": "9ea788a9-bf26-411e-8169-fb863e051b16",
+     "type": "motis",
+     "identifier": "de-DELFI_de:05315:11201_G",
+     "name": "Köln Hbf",
+     "origin": "transitous",
+     "latitude": 50.94303,
+     "longitude": 6.958729
+    },
+    {
+     "id": "9ea788a9-ec0f-4263-ab2a-2e5effc86206",
+     "type": "motis",
+     "identifier": "eu-flixbus_5e24b585-a2eb-42ea-acf5-b1063555f002",
+     "name": "Cologne Central Station (FlixTrain)",
+     "origin": "transitous",
+     "latitude": 50.94321,
+     "longitude": 6.958598
+    },
+    {
+     "id": "9ea788a9-ed56-4dd1-a336-cc2842fddf7c",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:77",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9434,
+     "longitude": 6.9587183
+    },
+    {
+     "id": "9ea788a9-eeb2-4c74-be2a-f1a30445ec76",
+     "type": "motis",
+     "identifier": "at-Railway-Current-Reference-Data-2025_de:05315:11201:7:75",
+     "name": "Köln Hauptbahnhof",
+     "origin": "transitous",
+     "latitude": 50.9433,
+     "longitude": 6.958485
+    }
+   ]
+  },
+  "times": {
+   "now": "2026-12-22T13:47:19.982550Z",
+   "prev": "2026-12-22T13:32:19.982550Z",
+   "next": "2026-12-22T14:09:00.000000Z"
+  },
+  "removedLicenses": [],
+  "removedCount": 0,
+  "availableTravelTypes": [
+   "express",
+   "regional",
+   "bus",
+   "tram",
+   "taxi"
+  ]
+ }
+}

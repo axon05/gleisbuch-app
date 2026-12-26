@@ -1,0 +1,10 @@
+<!-- Die Zugfront aus dem App-Icon, eng zugeschnitten und einfarbig, damit sie sich einfärben lässt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="62" android:viewportHeight="62">
+    <group android:translateX="-23" android:translateY="-26">
+        <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M44,28h20a13,13 0,0 1,13 13v18a11,11 0,0 1,-11 11H42a11,11 0,0 1,-11 -11V41a13,13 0,0 1,13 -13z M44.500,34a7.500,7.500 0,0 0,-7.500 7.500v11h34v-11a7.500,7.500 0,0 0,-7.500 -7.500z M37.200,61.200a3.300,3.300 0,1 0,6.600 0a3.300,3.300 0,1 0,-6.600 0z M64.200,61.200a3.300,3.300 0,1 0,6.600 0a3.300,3.300 0,1 0,-6.600 0z" />
+        <path android:strokeColor="#FF000000" android:strokeWidth="3.800" android:strokeLineJoin="round" android:pathData="M37,47.500H45L51.500,41H55.500M65,41H71" />
+        <path android:strokeColor="#FF000000" android:strokeWidth="2.800" android:pathData="M60.200,41m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        <path android:strokeColor="#FF000000" android:strokeWidth="3.800" android:strokeLineCap="round" android:pathData="M42.500,74.500L36,84M65.500,74.500L72,84M40,79.500H68" />
+    </group>
+</vector>

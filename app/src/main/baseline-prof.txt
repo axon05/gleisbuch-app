@@ -1,0 +1,9 @@
+# Diese Teile übersetzt Android schon bei der Installation, statt beim ersten Öffnen einer Seite.
+# H: oft benutzt, S: beim Start, P: danach. Geprüft mit der Messfassung, siehe docs/DEVELOPERS.md.
+HSPLio/github/axon05/gleisbuch/app/MainActivity;->**(**)**
+HSPLio/github/axon05/gleisbuch/app/MainActivity**;->**(**)**
+HSPLio/github/axon05/gleisbuch/app/ui/**;->**(**)**
+HSPLio/github/axon05/gleisbuch/app/data/**;->**(**)**
+HSPLio/github/axon05/gleisbuch/shared/**;->**(**)**
+Lio/github/axon05/gleisbuch/app/**;
+Lio/github/axon05/gleisbuch/shared/**;

@@ -1,0 +1,10 @@
+<!-- Zugfront; in der Scheibe spiegelt sich die Linie mit ihrem Halt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#56E39F" android:pathData="M44,28h20a13,13 0,0 1,13 13v18a11,11 0,0 1,-11 11H42a11,11 0,0 1,-11 -11V41a13,13 0,0 1,13 -13z" />
+    <path android:fillColor="#0A120F" android:pathData="M44.5,34h19a7.500,7.500 0,0 1,7.500 7.500v11h-34v-11a7.500,7.500 0,0 1,7.500 -7.500z" />
+    <path android:strokeColor="#FFC94D" android:strokeWidth="4" android:strokeLineJoin="round" android:pathData="M37,47.500H45L51.500,41H71" />
+    <path android:fillColor="#0A120F" android:strokeColor="#FFFFFF" android:strokeWidth="2.800" android:pathData="M60,41m-4.200,0a4.200,4.200 0,1 1,8.400 0a4.200,4.200 0,1 1,-8.400 0" />
+    <path android:fillColor="#0A120F" android:pathData="M40.500,61.200m-3.300,0a3.300,3.300 0,1 1,6.600 0a3.300,3.300 0,1 1,-6.600 0M67.500,61.200m-3.300,0a3.300,3.300 0,1 1,6.600 0a3.300,3.300 0,1 1,-6.600 0" />
+    <path android:strokeColor="#56E39F" android:strokeWidth="3.600" android:strokeLineCap="round" android:pathData="M42.500,74.500L36,84M65.500,74.500L72,84M40,79.500H68" />
+</vector>

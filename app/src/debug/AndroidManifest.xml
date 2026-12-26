@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-Builds dürfen einfaches HTTP, für den Autopilot-Simulator am PC. Release-Builds erlauben nur HTTPS. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Test-Standortquelle für den Simulator. Gilt nur, wenn die App in den Entwickleroptionen (oder per appops) erlaubt ist. -->
+    <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION" tools:ignore="MockLocation,ProtectedPermissions" />
+    <application
+        android:usesCleartextTraffic="true"
+        tools:ignore="UnusedAttribute">
+        <!-- Live-Benachrichtigung im Zeitraffer, per adb. Nur Debug, die Shell darf senden, andere Apps nicht. -->
+        <receiver
+            android:name=".debug.LiveSimReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.gleisbuch.debug.LIVE_SIM" />
+            </intent-filter>
+        </receiver>
+        <!-- Autopilot-Fahrt im Zeitraffer, Trockenlauf. Nur Debug, nur die Shell. -->
+        <receiver
+            android:name=".debug.AutopilotSimReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.gleisbuch.debug.AUTOPILOT_SIM" />
+            </intent-filter>
+        </receiver>
+        <!-- Brücke zum Autopilot-Simulator am PC (tools/autopilot-sim): GPS, Antworten, Netzdaten. Nur Debug, nur die Shell. -->
+        <receiver
+            android:name=".debug.SimBridgeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.gleisbuch.debug.SIM" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Live-Benachrichtigung der laufenden Fahrt, als Live-Update in Statusleiste und Now Bar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Feine Haptik aus Vibrations-Primitiven (Klick, Tick, Rattern). Normale Berechtigung, kein Dialog. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Nur um "Du bist offline" anzuzeigen. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Bahnhöfe in der Nähe, Tempo und Autopilot. Nur im Vordergrund oder mit sichtbarer Benachrichtigung. -->
+    <!-- Nur bis Android 11: der WLAN-Name, um das WLAN der Bahn zu erkennen. Danach geht es ohne. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Autopilot: ortet nur, solange seine Fahrt-Benachrichtigung zu sehen ist. Kein Standort im Hintergrund. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Nur rund um Halte, je 20 s: Ausstiegsprüfung und Zeiten laufen auch in der Hosentasche (AutopilotService). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Mitfahrer (nur wenn eingeschaltet): kurze Bluetooth-Meldungen an Handys im selben Wagen. Kein Ort daraus. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
+    <!-- Damit die App findet, welcher Browser Custom Tabs kann (Android 11+ zeigt sonst keine Browser). -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".GleisbuchApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Gleisbuch">
+
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="portrait"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Rücksprung nach der Anmeldung. Die Zuordnung zur App steht in axon05.github.io/.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="axon05.github.io" android:pathPrefix="/gleisbuch/login" />
+            </intent-filter>
+            <!-- Knopf "Zurück zur App" auf derselben Seite, falls der Browser den App Link nicht öffnet. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gleisbuch" android:host="traewelling" />
+            </intent-filter>
+        </activity>
+
+
+        <service
+            android:name=".autopilot.AutopilotService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver android:name=".autopilot.AutopilotActionReceiver" android:exported="false" />
+        <receiver android:name=".live.LiveRideReceiver" android:exported="false" />
+
+
+        <!-- Widgets für den Startbildschirm, siehe widget/. -->
+        <receiver android:name=".widget.RideWidgetReceiver" android:exported="true" android:label="@string/widget_ride">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ride" />
+        </receiver>
+
+        <receiver android:name=".widget.AutopilotWidgetReceiver" android:exported="true" android:label="@string/widget_autopilot">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_autopilot" />
+        </receiver>
+
+        <receiver android:name=".widget.StatsWidgetReceiver" android:exported="true" android:label="@string/widget_stats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats" />
+        </receiver>
+
+        <receiver android:name=".widget.FeedWidgetReceiver" android:exported="true" android:label="@string/widget_feed">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_feed" />
+        </receiver>
+
+
+        <!-- WorkManager startet nicht von selbst, sondern über GleisbuchApp, damit Hilt die Worker bauen kann. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />
+        </provider>
+    </application>
+</manifest>

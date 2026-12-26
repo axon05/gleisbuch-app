@@ -1,0 +1,12 @@
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+keystore.properties
+*.jks
+.env
+.DS_Store
+__pycache__/
+.gleisbuch-public

@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Begrüßung beim Öffnen: 100 Sätze. 1 = Name oder wer, 2 = Ziel, Linie oder km, 3 = Minuten. -->
+<resources>
+    <string-array name="greet_morning">
+        <item>Guten Morgen, %1$s. Das Netz wird gerade wach.</item>
+        <item>Moin %1$s! Kaffee in der Hand, Gleis im Blick?</item>
+        <item>Die ersten Züge rollen längst.</item>
+        <item>Na, ausgeschlafen? Dein Tag hat freie Fahrt.</item>
+        <item>Wer früh kommt, hat die beste Platzwahl.</item>
+        <item>Aufgewacht, %1$s. Wohin geht es heute zuerst?</item>
+        <item>Neuer Tag, neue Kilometer.</item>
+        <item>Signal auf Grün, %1$s. Einsteigen bitte.</item>
+        <item>So früh schon hier? Respekt.</item>
+    </string-array>
+    <string-array name="greet_day">
+        <item>Hallo %1$s. Schön, dass du zusteigst.</item>
+        <item>Mittendrin im Fahrplan: Da bist du ja.</item>
+        <item>Hey %1$s, auf welchem Gleis stehst du heute?</item>
+        <item>Dein Fensterplatz ist reserviert.</item>
+        <item>Kurze Pause? Hier ist immer Betrieb.</item>
+        <item>Willkommen an Bord, %1$s.</item>
+        <item>Nächster Halt: dein Nachmittag.</item>
+        <item>Was macht das Reisetagebuch, %1$s?</item>
+        <item>Türen öffnen sich. Tritt ein.</item>
+    </string-array>
+    <string-array name="greet_evening">
+        <item>Guten Abend, %1$s. Wie war die Strecke heute?</item>
+        <item>Feierabendverkehr, der schönste von allen.</item>
+        <item>Lehn dich zurück. Die Linien laufen weiter.</item>
+        <item>Der Tag rollt langsam aus.</item>
+        <item>Noch eine Fahrt oder schon Endstation Sofa?</item>
+        <item>Abendstimmung auf allen Gleisen, %1$s.</item>
+        <item>Wie schön, dich noch zu sehen!</item>
+        <item>Zeit, die Kilometer des Tages zu zählen.</item>
+        <item>Heimweg oder Abenteuer, %1$s?</item>
+    </string-array>
+    <string-array name="greet_night">
+        <item>Noch unterwegs, %1$s?</item>
+        <item>Psst. Die meisten Bahnhöfe schlafen schon.</item>
+        <item>Nachtschicht im Gleisnetz, und du hast Dienst.</item>
+        <item>Hallo Nachteule. Die Signale leuchten für dich.</item>
+        <item>Wenn alles still ist, hört man die Weichen.</item>
+        <item>Der letzte Zug ist auch nur der erste von morgen.</item>
+        <item>Leise, %1$s. Hier träumt ein Fahrplan.</item>
+        <item>Mond an, Licht aus, Linie frei.</item>
+    </string-array>
+    <string-array name="greet_monday">
+        <item>Montag, %1$s. Irgendwer muss ihn ja fahren.</item>
+        <item>Die Woche steht am Bahnsteig und wartet auf dich.</item>
+    </string-array>
+    <string-array name="greet_friday">
+        <item>Freitag! Das Wochenende hat Einfahrt.</item>
+        <item>Letzte Etappe der Woche, %1$s.</item>
+    </string-array>
+    <string-array name="greet_weekend">
+        <item>Wochenende, %1$s. Heute fährst du zum Spaß.</item>
+        <item>Ausflugswetter ist Einstellungssache.</item>
+        <item>Kein Termin, nur Strecke.</item>
+    </string-array>
+    <string-array name="greet_back">
+        <item>Lange nicht gesehen, %1$s!</item>
+        <item>Da bist du ja wieder. Dein Platz war frei.</item>
+        <item>%1$s ist zurück. Die Anzeigetafel jubelt.</item>
+    </string-array>
+    <string-array name="greet_riding">
+        <item>%1$s rollt gerade Richtung %2$s.</item>
+        <item>In %3$s Minuten ist %1$s in %2$s.</item>
+        <item>Ziel: %2$s. Mit dabei: %1$s.</item>
+        <item>%2$s, aufgepasst: %1$s kommt.</item>
+        <item>Wink mal nach %2$s, dorthin ist %1$s auf dem Weg.</item>
+        <item>Wo steckt eigentlich %1$s? Unterwegs nach %2$s.</item>
+        <item>%3$s Minuten Fahrt hat %1$s noch vor sich.</item>
+        <item>Auf der Linie vor dir: %1$s, Kurs %2$s.</item>
+        <item>Siehst du das Licht da vorn? Das ist %1$s.</item>
+    </string-array>
+    <string-array name="greet_many">
+        <item>%1$s deiner Leute sind gerade unterwegs.</item>
+        <item>Viel Betrieb: %1$s bekannte Gesichter auf der Strecke.</item>
+        <item>Dein Feed fährt. %1$s Reisen laufen in diesem Moment.</item>
+        <item>%1$s Lichter ziehen durchs Netz, und du kennst sie alle.</item>
+        <item>Ganze %1$s von euch sitzen gerade nicht still.</item>
+        <item>Zähl mal mit: %1$s auf Achse. Und du?</item>
+    </string-array>
+    <string-array name="greet_aboard">
+        <item>%1$s fährt mit dir. Schon gewunken?</item>
+        <item>Schau dich um: %1$s ist mit an Bord.</item>
+        <item>Du reist nicht allein. %1$s hat dieselbe Fahrt.</item>
+        <item>Gleiche Linie, gleiche Zeit: du und %1$s.</item>
+    </string-array>
+    <string-array name="greet_like">
+        <item>%1$s mag deine Fahrt mit %2$s.</item>
+        <item>Ein Herz von %1$s ist eingefahren.</item>
+        <item>%2$s kam gut an, findet %1$s.</item>
+        <item>Applaus vom Bahnsteig: %1$s hat dir ein Like dagelassen.</item>
+        <item>Rate mal, wem %2$s gefallen hat: %1$s!</item>
+        <item>Post für dich! Absender %1$s, Inhalt ein Herz.</item>
+    </string-array>
+    <string-array name="greet_far">
+        <item>%1$s hat heute schon %2$s Kilometer gesammelt.</item>
+        <item>%2$s Kilometer an einem Tag. Chapeau, %1$s!</item>
+        <item>Langstrecke liegt %1$s: %2$s Kilometer sind es heute.</item>
+        <item>Ganz vorn dabei: %1$s mit %2$s Kilometern.</item>
+        <item>%1$s lässt das Land schrumpfen, um %2$s Kilometer.</item>
+    </string-array>
+    <string-array name="greet_today">
+        <item>%1$s Fahrten stehen heute schon im Feed.</item>
+        <item>Zusammen kamen deine Leute heute %2$s Kilometer weit.</item>
+        <item>Das Logbuch von heute: %1$s Einträge, %2$s Kilometer.</item>
+        <item>Aneinandergelegt reicht dieser Tag schon %2$s Kilometer weit.</item>
+        <item>Heute gibt es bereits %1$s neue Geschichten von unterwegs.</item>
+    </string-array>
+    <string-array name="greet_closer">
+        <item>Und jetzt du.</item>
+        <item>Dein Gleis ist frei.</item>
+        <item>Schauen wir mal, was sonst noch los ist.</item>
+        <item>Bereit, wenn du es bist.</item>
+        <item>Komm, wir fahren weiter.</item>
+        <item>Alles Weitere erzählt dir der Feed.</item>
+        <item>Ankunft in wenigen Sekunden.</item>
+        <item>Bitte alle umsteigen, der Feed steht gegenüber.</item>
+        <item>Mal sehen, wen du heute triffst.</item>
+        <item>Die beste Geschichte beginnt am Bahnsteig.</item>
+        <item>Weiter geht es ohne Zwischenhalt.</item>
+        <item>Vorsicht an der Bahnsteigkante, es geht los.</item>
+    </string-array>
+    <string-array name="greet_quiet">
+        <item>Noch ist niemand unterwegs. Machst du den Anfang?</item>
+        <item>Freie Strecke, so weit das Auge reicht.</item>
+        <item>Ganz still im Netz. Eine gute Gelegenheit.</item>
+        <item>Keine Reise in Sicht. Deine könnte die erste sein.</item>
+        <item>Alle Weichen gestellt, und niemand fährt. Noch.</item>
+        <item>Die Gleise gehören gerade dir.</item>
+    </string-array>
+    <!-- Special days, computed in Feasts.kt. No flags or national symbols. -->
+    <string-array name="greet_newyear">
+        <item>Frohes neues Jahr, %1$s! Auf viele gute Anschlüsse.</item>
+        <item>Neues Jahr, freie Strecke. Wohin zuerst?</item>
+        <item>Das Jahr ist noch ganz leer, %1$s. Schreib was rein.</item>
+    </string-array>
+    <string-array name="greet_kings">
+        <item>Drei Könige, ein Stern, keine Verspätung.</item>
+        <item>Dreikönigstag, %1$s. Der Stern kennt die Richtung.</item>
+        <item>Weihrauch, Myrrhe und ein Fensterplatz.</item>
+    </string-array>
+    <string-array name="greet_valentine">
+        <item>Schön, dass du da bist, %1$s. Einfach mal gesagt.</item>
+        <item>Valentinstag: Zu zweit fährt es sich weiter.</item>
+        <item>Heute hat jede Linie ein bisschen Herz.</item>
+    </string-array>
+    <string-array name="greet_carnival">
+        <item>Helau und Alaaf, %1$s! Kostüme fahren mit.</item>
+        <item>Konfetti im Gang, Musik am Gleis.</item>
+        <item>Heute sitzt vielleicht ein Pirat neben dir.</item>
+    </string-array>
+    <string-array name="greet_women">
+        <item>Weltfrauentag: Danke an alle, die uns bewegen.</item>
+        <item>Heute feiern wir Frauen am Steuer, am Gleis und überall.</item>
+        <item>Gleiche Strecke, gleiche Rechte, %1$s.</item>
+    </string-array>
+    <string-array name="greet_goodfriday">
+        <item>Ein ruhiger Tag, %1$s. Lass dir Zeit.</item>
+        <item>Karfreitag. Heute darf es langsam gehen.</item>
+        <item>Stille Strecke, weiter Blick.</item>
+    </string-array>
+    <string-array name="greet_easter">
+        <item>Frohe Ostern, %1$s! Such das Ei beim Umsteigen.</item>
+        <item>Der Hase nimmt heute die Bahn.</item>
+        <item>Ostern: bunte Eier, bunte Linien.</item>
+    </string-array>
+    <string-array name="greet_april">
+        <item>Gleis 9¾ fällt heute aus. April, April!</item>
+        <item>Heute sind alle Züge pünktlich. Kein Scherz, %1$s?</item>
+        <item>Vorsicht, dieser Satz fährt rückwärts.</item>
+    </string-array>
+    <string-array name="greet_labour">
+        <item>Tag der Arbeit, %1$s! Gemeinsam laut für faire Arbeit.</item>
+        <item>1. Mai: Heute gehört die Straße den Protesten.</item>
+        <item>Der Achtstundentag kam von der Straße. Danke dafür!</item>
+    </string-array>
+    <string-array name="greet_mothers">
+        <item>Muttertag. Ein Besuch zählt mehr als tausend Blumen.</item>
+        <item>Heute führt manche Linie direkt nach Hause, %1$s.</item>
+        <item>Schon angerufen? Der Zug wartet kurz.</item>
+    </string-array>
+    <string-array name="greet_ascension">
+        <item>Himmelfahrt, %1$s. Wir bleiben auf der Schiene.</item>
+        <item>Bollerwagen bitte ins Mehrzweckabteil.</item>
+        <item>Donnerstag frei, die Brücke ist gebaut.</item>
+    </string-array>
+    <string-array name="greet_pentecost">
+        <item>Schöne Pfingsten, %1$s. Alles blüht am Bahndamm.</item>
+        <item>Langes Wochenende, lange Strecke.</item>
+        <item>Pfingsten schmeckt nach Picknick mit Aussicht.</item>
+    </string-array>
+    <string-array name="greet_corpus">
+        <item>Fronleichnam: mancherorts frei, überall Sommer.</item>
+        <item>Ein Feiertag unter der Woche, %1$s. Was für ein Geschenk.</item>
+        <item>Heute gilt vielleicht der Sonntagsfahrplan.</item>
+    </string-array>
+    <string-array name="greet_october">
+        <item>Feiertag, %1$s. Genau richtig für einen Ausflug.</item>
+        <item>Dritter Oktober: Der Herbst zeigt sich am Fenster.</item>
+        <item>Heute mal ohne Wecker und ohne Eile.</item>
+    </string-array>
+    <string-array name="greet_halloween">
+        <item>Buh! Nur der Geisterzug, %1$s.</item>
+        <item>Süßes oder Umsteigen?</item>
+        <item>Heute steigen Vampire zu. Knoblauch bitte wegpacken.</item>
+    </string-array>
+    <string-array name="greet_allsaints">
+        <item>Allerheiligen. Zeit, an jemanden zu denken.</item>
+        <item>Ein stiller Novembertag, %1$s.</item>
+        <item>Manche Wege geht man in Gedanken.</item>
+    </string-array>
+    <string-array name="greet_nicholas">
+        <item>Stiefel geputzt, %1$s? Nikolaus war unterwegs.</item>
+        <item>Der Schlitten steht heute auf Abstellgleis 6.</item>
+        <item>Nüsse, Mandarinen, Rückenwind.</item>
+    </string-array>
+    <string-array name="greet_railway">
+        <item>7. Dezember 1835: Die erste Dampfbahn hier fährt los.</item>
+        <item>Alles Gute, Eisenbahn! Bitte einmal pfeifen, %1$s.</item>
+        <item>Vor langer Zeit: sechs Kilometer, Nürnberg nach Fürth.</item>
+    </string-array>
+    <string-array name="greet_advent">
+        <item>Schönen Advent, %1$s. Eine Kerze mehr.</item>
+        <item>Draußen Lichter, drinnen Fensterplatz.</item>
+        <item>Advent riecht nach Plätzchen im Großraumwagen.</item>
+    </string-array>
+    <string-array name="greet_timetable">
+        <item>Fahrplanwechsel, %1$s! Schau lieber zweimal hin.</item>
+        <item>Neue Zeiten, neue Anschlüsse, neues Glück.</item>
+        <item>Frisch gedruckt: der Fahrplan für das nächste Jahr.</item>
+    </string-array>
+    <string-array name="greet_hanukkah">
+        <item>Chanukka beginnt. Allen, die feiern: helle Tage!</item>
+        <item>Acht Lichter, eins nach dem anderen.</item>
+        <item>Heute wird es abends ein bisschen heller, %1$s.</item>
+    </string-array>
+    <string-array name="greet_eidfitr">
+        <item>Zuckerfest! Allen, die feiern, ein süßes Fest.</item>
+        <item>Heute reist der Nachtisch mit, %1$s.</item>
+        <item>Der Fastenmonat ist vorbei, die Familie wartet.</item>
+    </string-array>
+    <string-array name="greet_eidadha">
+        <item>Opferfest. Allen, die feiern, gesegnete Tage.</item>
+        <item>Heute wird geteilt, %1$s: Essen, Zeit, Sitzplätze.</item>
+        <item>Viele fahren heute zu ihren Liebsten.</item>
+    </string-array>
+    <string-array name="greet_christmaseve">
+        <item>Heiligabend, %1$s. Gleich bist du da.</item>
+        <item>Alle Linien führen heute nach Hause.</item>
+        <item>Geschenke bitte ins Gepäcknetz.</item>
+    </string-array>
+    <string-array name="greet_christmas">
+        <item>Frohe Weihnachten, %1$s. Komm gut an.</item>
+        <item>Resteessen im Speisewagen, wer ist dabei?</item>
+        <item>Zwischen Keksen und Sofa passt noch eine Fahrt.</item>
+    </string-array>
+    <string-array name="greet_newyearseve">
+        <item>Letzte Fahrt des Jahres, %1$s?</item>
+        <item>Silvester: Um Mitternacht hat das neue Jahr Einfahrt.</item>
+        <item>Was für ein Jahr. Danke fürs Mitfahren.</item>
+    </string-array>
+    <string-array name="greet_clockon">
+        <item>Eine Stunde weniger, %1$s. Der Zug holt sie nicht auf.</item>
+        <item>Sommerzeit! Die Bahnhofsuhren sind schon vorgestellt.</item>
+        <item>Abends bleibt es jetzt länger hell am Gleis.</item>
+    </string-array>
+    <string-array name="greet_clockoff">
+        <item>Eine Stunde geschenkt, %1$s. Reicht für einen Umweg.</item>
+        <item>Winterzeit: Der Nachtzug hat heute kurz gewartet.</item>
+        <item>Zwei Uhr gab es heute gleich doppelt.</item>
+    </string-array>
+    <string-array name="greet_leap">
+        <item>29. Februar! Den Tag gibt es nur alle vier Jahre.</item>
+        <item>Ein Schalttag, %1$s. Fahr irgendwohin, wo du noch nie warst.</item>
+        <item>Bonustag im Kalender, Sonderhalt im Leben.</item>
+    </string-array>
+    <!-- Anniversaries of trains and buses, one sentence each. -->
+    <string-array name="greet_rail1825">
+        <item>27. September 1825: In England fährt die erste Dampfbahn für alle.</item>
+    </string-array>
+    <string-array name="greet_rail1863">
+        <item>10. Januar 1863: London eröffnet die erste U-Bahn der Welt.</item>
+    </string-array>
+    <string-array name="greet_rail1869">
+        <item>10. Mai 1869: Schienen verbinden quer durch Amerika zwei Ozeane.</item>
+    </string-array>
+    <string-array name="greet_rail1879">
+        <item>31. Mai 1879: Die erste elektrische Lok zieht ihre Runden.</item>
+    </string-array>
+    <string-array name="greet_rail1881">
+        <item>16. Mai 1881: Bei Berlin startet die erste elektrische Straßenbahn.</item>
+    </string-array>
+    <string-array name="greet_rail1883">
+        <item>4. Oktober 1883: Der Orient-Express rollt aus Paris hinaus.</item>
+    </string-array>
+    <string-array name="greet_rail1895">
+        <item>18. März 1895: Im Siegerland fährt der erste Linienbus mit Motor.</item>
+    </string-array>
+    <string-array name="greet_rail1901">
+        <item>1. März 1901: In Wuppertal schwebt die Bahn über der Wupper.</item>
+    </string-array>
+    <string-array name="greet_rail1902">
+        <item>15. Februar 1902: Berlin bekommt seine U-Bahn.</item>
+    </string-array>
+    <string-array name="greet_rail1924">
+        <item>8. August 1924: Berlins S-Bahn fährt zum ersten Mal elektrisch.</item>
+    </string-array>
+    <string-array name="greet_rail1964">
+        <item>1. Oktober 1964: Der erste Shinkansen saust von Tokio nach Osaka.</item>
+    </string-array>
+    <string-array name="greet_rail1981">
+        <item>22. September 1981: Frankreich weiht den TGV ein.</item>
+    </string-array>
+    <string-array name="greet_rail1991">
+        <item>2. Juni 1991: Der erste ICE geht in den Fahrplan.</item>
+    </string-array>
+    <string-array name="greet_rail1994">
+        <item>6. Mai 1994: Unter dem Ärmelkanal geht der Tunnel auf.</item>
+    </string-array>
+    <string-array name="greet_rail2007">
+        <item>3. April 2007: Ein TGV schafft 574,8 km/h. Bitte festhalten.</item>
+    </string-array>
+    <string-array name="greet_rail2016">
+        <item>1. Juni 2016: 57 Kilometer durch den Berg, der Gotthard ist offen.</item>
+    </string-array>
+    <string-array name="greet_pride">
+        <item>Happy Pride, %1$s! Alle Farben haben Vorfahrt.</item>
+        <item>Heute fährt der Regenbogen Sonderzug.</item>
+        <item>Lieb, wen du willst. Fahr, wohin du willst.</item>
+        <item>Christopher Street Day! Laut, bunt und stolz.</item>
+        <item>1969 begann es in der Christopher Street. Wir fahren weiter.</item>
+        <item>Du bist genau richtig, %1$s. Heute und jeden Tag.</item>
+    </string-array>
+    <string-array name="greet_prideseason">
+        <item>CSD-Saison! Irgendwo wird heute gefeiert.</item>
+        <item>Regenbogenfahnen ins Gepäck, %1$s, es ist Sommer.</item>
+        <item>Wir sehen uns auf der Parade. Oder im Zug dorthin.</item>
+    </string-array>
+    <string-array name="greet_transday">
+        <item>Trans Day of Visibility: Schön, dass man dich sieht.</item>
+        <item>Rosa, Hellblau, Weiß: die schönsten Linien im Netz.</item>
+        <item>Dein Name, dein Weg, dein Ticket.</item>
+    </string-array>
+    <string-array name="greet_idahobit">
+        <item>17. Mai: Kein Platz für Hass, in keinem Abteil.</item>
+        <item>Heute gegen Queerfeindlichkeit, morgen auch.</item>
+        <item>Wir halten zusammen, %1$s, auf jeder Strecke.</item>
+    </string-array>
+    <string-array name="greet_comingout">
+        <item>Coming Out Day. Du bestimmst Abfahrt und Tempo.</item>
+        <item>Manche Ansage braucht Mut, %1$s. Respekt.</item>
+        <item>Aussteigen aus dem Schrank, Türen öffnen selbsttätig.</item>
+    </string-array>
+    <string-array name="greet_rail1971">
+        <item>26. September 1971: Der erste Intercity geht auf die Reise.</item>
+    </string-array>
+    <string-array name="greet_rail2002">
+        <item>1. August 2002: Köln–Frankfurt wird zur Rennstrecke.</item>
+    </string-array>
+    <string-array name="greet_rail2006">
+        <item>28. Mai 2006: Berlin hat einen neuen Hauptbahnhof.</item>
+    </string-array>
+    <string-array name="greet_rail2017">
+        <item>10. Dezember 2017: Berlin–München in unter vier Stunden.</item>
+    </string-array>
+</resources>

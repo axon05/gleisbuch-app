@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Farben der Live-Benachrichtigung, gleich wie im App-Thema. -->
+    <color name="live_accent">#FF4BE38F</color>
+    <color name="live_on_accent">#FF00210F</color>
+    <color name="live_muted">#FF5A5A62</color>
+    <color name="live_late">#FFFFC94D</color>
+</resources>

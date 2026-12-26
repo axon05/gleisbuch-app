@@ -1,0 +1,14 @@
+<!-- Der Zug aus dem App-Icon als einfarbige Form: Fenster und Lampen sind ausgestanzt, damit er sich einfärben lässt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-28.5">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M40,30h28a8,8 0,0 1,8 8v24a8,8 0,0 1,-8 8H40a8,8 0,0 1,-8 -8V38a8,8 0,0 1,8 -8z M38,38v12h32V38z M42,60m-3.5,0a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z M66,60m-3.5,0a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z" />
+        <path android:fillColor="#FF000000" android:pathData="M36,74h36v3H36z M30,80h48v3H30z" />
+    </group>
+</vector>
