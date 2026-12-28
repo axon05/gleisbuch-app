@@ -34,6 +34,10 @@ class ExitWatch(private val onRoad: Boolean) {
         var offRoute = 0.0
         var steps = 0.0
         var sureSince: Instant? = null
+        /** Gehtempo, zu dem noch die Schritte fehlen: Der Sensor meldet sie ein paar Sekunden später, dann zählt es nach. */
+        var unproven = 0.0
+        /** Wo das Fahrzeug hielt: Wer aussteigt, geht von dort weg. */
+        var stood: Fix? = null
     }
 
     private val speed = SpeedWindow()
@@ -59,6 +63,11 @@ class ExitWatch(private val onRoad: Boolean) {
     /** Hier wurde "noch an Bord" getippt, und seither ist das Fahrzeug nicht weitergefahren. */
     fun declinedAt(stationId: Long): Boolean = muted == stationId
 
+    /** Der Umstieg an diesem Halt war ein Irrtum: dort nicht gleich wieder prüfen. */
+    fun mute(stationId: Long) {
+        muted = stationId
+    }
+
     fun decline() {
         muted = open?.stop?.stationId
         open = null
@@ -74,9 +83,15 @@ class ExitWatch(private val onRoad: Boolean) {
         o.reasons += ExitReason.Steps
     }
 
-    fun onFix(trip: CandidateTrip, fix: Fix, plannedExit: Long? = null): ExitCheck? {
+    fun onFix(trip: CandidateTrip, fix: Fix, plannedExit: Long? = null, afoot: Boolean? = null): ExitCheck? {
         if (fix.accuracyM > 50f) return check
         val dt = lastFix?.let { ((fix.time - it.time).inWholeMilliseconds / 1000.0).coerceIn(0.0, 10.0) } ?: 0.0
+        // Nach einer langen Lücke ganz woanders aufgetaucht: Die Prüfung am alten Halt hat sich erledigt.
+        if (lastFix?.let { fix.time - it.time >= 90.seconds } == true && open?.stop?.at?.let { Geo.distanceM(it, fix.at) > 400 + fix.accuracyM } == true) {
+            open = null
+            slowAt = null
+            walkedFor = 0.0
+        }
         val v = speed.add(fix)
         lastFix = fix
         if (v >= FAST) {
@@ -100,7 +115,9 @@ class ExitWatch(private val onRoad: Boolean) {
         // Ohne GPS-Tempo ist "Gehen" nur aus Ortungen gerechnet, und die zittern im Stand genauso. Dann muss man auch weg sein.
         val moved = fix.speedMs != null || slowAt?.let { Geo.distanceM(it.at, fix.at) > 25 + 2 * fix.accuracyM } == true
         if (slowAt == null) slowAt = fix
-        val walking = v in 0.6..2.3 && moved
+        // Eine Tram an der Baustelle ist so langsam wie ein Fußgänger. Nur macht sie keine Schritte ([afoot]: null ohne Sensor).
+        val pacing = v in 0.6..2.3 && moved
+        val walking = pacing && afoot != false
         walkedFor = if (walking) walkedFor + dt else 0.0
         val fast = lastFast ?: return null // Noch gar nicht gefahren: Dann kann man auch nicht aussteigen.
         if (open == null) {
@@ -114,15 +131,18 @@ class ExitWatch(private val onRoad: Boolean) {
         val o = open ?: return null
         // Zeiten können inzwischen aufgefrischt sein: derselbe Halt, aber mit der Abfahrt von jetzt.
         trip.stops.firstOrNull { it.stationId == o.stop.stationId && it.arrivalPlanned == o.stop.arrivalPlanned }?.let { o.stop = it }
+        if (o.stood == null && v < 0.6) o.stood = fix
         val pace = if (onRoad) 0.12 else 0.06
         // Fahrplanabfahrt, frühestens aber 30 s nach der Ankunft hier: So zählt auch ein verspäteter Bus richtig.
         val leaves = maxOf(o.stop.departure ?: o.since, o.since + 30.seconds)
         val left = fix.time >= leaves + 30.seconds
         when {
             walking -> {
-                o.logit += dt * pace
+                o.logit += dt * pace + o.unproven
+                o.unproven = 0.0
                 if (walkedFor >= 8) o.reasons += ExitReason.Walking
             }
+            pacing -> o.unproven = (o.unproven + dt * pace).coerceAtMost(15 * pace)
             v < 0.6 -> if (o.last || left) {
                 val add = dt * if (o.last) 0.05 else 0.03
                 if (o.last || (o.standing < 2.0 && o.logit < STANDING_CAP)) {
@@ -141,7 +161,9 @@ class ExitWatch(private val onRoad: Boolean) {
             o.reasons += ExitReason.OffRoute
         }
         o.logit = o.logit.coerceIn(-3.0, 5.0)
-        if (p(o.logit) >= SURE) { if (o.sureSince == null) o.sureSince = fix.time } else o.sureSince = null
+        // Im Zug auf und ab gehen sind auch Schritte. Draußen ist erst, wer sich vom Fleck entfernt, an dem der Zug steht.
+        val inside = !onRoad && !o.last && afoot != null && o.stop.stationId != plannedExit && o.stood?.let { Geo.distanceM(it.at, fix.at) < 20 + fix.accuracyM } == true
+        if (p(o.logit) >= SURE && !inside) { if (o.sureSince == null) o.sureSince = fix.time } else o.sureSince = null
         return check
     }
 
@@ -154,7 +176,9 @@ class ExitWatch(private val onRoad: Boolean) {
     }
 
     private fun stopNear(trip: CandidateTrip, p: LatLon, radiusM: Double, at: Instant): TripStop? {
-        val near = trip.ahead.drop(1).mapNotNull { s -> s.at?.takeIf { !s.cancelled }?.let { s to Geo.distanceM(it, p) } }.filter { it.second <= radiusM }
+        // Soll die ganze Fahrt ausfallen und wir sitzen drin, stimmt die Meldung nicht: Dann zählen alle Halte.
+        val fake = trip.ahead.drop(1).all { it.cancelled }
+        val near = trip.ahead.drop(1).mapNotNull { s -> s.at?.takeIf { fake || !s.cancelled }?.let { s to Geo.distanceM(it, p) } }.filter { it.second <= radiusM }
         val best = near.minByOrNull { it.second } ?: return null
         // Zweimal derselbe Bahnhof (Kopfmachen, Schleife): der Halt, dessen Ankunft am nächsten an jetzt liegt.
         return near.filter { it.first.stationId == best.first.stationId }

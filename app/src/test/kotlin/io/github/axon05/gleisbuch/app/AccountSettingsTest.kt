@@ -1,5 +1,7 @@
 package io.github.axon05.gleisbuch.app
 
+import io.github.axon05.gleisbuch.shared.TrwlTag
+import io.github.axon05.gleisbuch.app.data.editable
 import io.github.axon05.gleisbuch.app.data.*
 import io.github.axon05.gleisbuch.app.ui.checkin.CheckinDraft
 import io.github.axon05.gleisbuch.app.ui.checkin.checkinRequest
@@ -105,6 +107,15 @@ class AccountSettingsTest {
         assertEquals(listOf(TagChange.Remove("c"), TagChange.Update("b", "5"), TagChange.Add("d", "4")), changes)
         assertFalse(TagKeys.valid("a/b"))
         assertFalse(TagKeys.valid(GleisbuchTags.AUTOPILOT))
+    }
+
+    @Test
+    fun `der Autopilot-Tag laesst sich entfernen, das Event nicht als Tag`() {
+        val tags = listOf(TrwlTag(GleisbuchTags.AUTOPILOT, "Gleisbuch Autopilot"), TrwlTag(GleisbuchTags.EVENT, "Fest"), TrwlTag(TagKeys.SEAT, "42"))
+        val form = tags.editable()
+        assertEquals(setOf(GleisbuchTags.AUTOPILOT, TagKeys.SEAT), form.keys)
+        assertEquals(emptyList<TagChange>(), tagChanges(form, form))
+        assertEquals(listOf(TagChange.Remove(GleisbuchTags.AUTOPILOT)), tagChanges(form, form - GleisbuchTags.AUTOPILOT))
     }
 
     @Test

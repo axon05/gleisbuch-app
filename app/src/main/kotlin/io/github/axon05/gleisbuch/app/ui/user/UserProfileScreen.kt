@@ -91,7 +91,6 @@ import io.github.axon05.gleisbuch.app.ui.components.rememberFilmCamera
 import io.github.axon05.gleisbuch.app.ui.components.filmLight
 import io.github.axon05.gleisbuch.app.ui.components.LocalFilmCamera
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -111,6 +110,7 @@ import io.github.axon05.gleisbuch.app.ui.components.Skeleton
 import io.github.axon05.gleisbuch.app.ui.components.LocalOverlayHost
 import androidx.compose.ui.layout.onPlaced
 import io.github.axon05.gleisbuch.app.ui.posts.Avatar
+import io.github.axon05.gleisbuch.app.ui.posts.LoadMoreNearEnd
 import io.github.axon05.gleisbuch.app.ui.posts.PostListState
 import io.github.axon05.gleisbuch.app.ui.posts.postItems
 import io.github.axon05.gleisbuch.shared.UserProfile
@@ -158,13 +158,8 @@ fun UserProfileScreen(
         }
     }
 
-    val nearEnd by remember {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= listState.layoutInfo.totalItemsCount - 3
-        }
-    }
-    LaunchedEffect(nearEnd, state) { if (nearEnd && state is PostListState.Content) viewModel.posts.loadMore() }
+    val content = state as? PostListState.Content
+    LoadMoreNearEnd(listState, content?.nextCursor, content?.posts?.size ?: 0) { viewModel.posts.loadMore() }
 
     val pull = rememberPullToRefreshState()
     val refreshing = (state as? PostListState.Content)?.refreshing == true

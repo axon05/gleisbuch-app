@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -478,7 +479,7 @@ internal fun CheckinFinale(result: TrwlCheckinResult, color: Color, from: String
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.checkin_done_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.rise(0))
-                    Text(stringResource(R.string.checkin_points, counted.value.roundToInt()), style = MaterialTheme.typography.displayMedium, color = color, fontWeight = FontWeight.Black, modifier = Modifier.rise(1))
+                    Text(pluralStringResource(R.plurals.checkin_points, counted.value.roundToInt(), counted.value.roundToInt()), style = MaterialTheme.typography.displayMedium, color = color, fontWeight = FontWeight.Black, modifier = Modifier.rise(1))
                     result.points?.calculation?.reason?.let { reason ->
                         val text = when (reason) {
                             0 -> R.string.checkin_reason_0

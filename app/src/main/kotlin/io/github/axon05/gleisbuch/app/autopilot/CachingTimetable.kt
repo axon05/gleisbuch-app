@@ -18,6 +18,9 @@ class CachingTimetable(private val inner: Timetable, private val memory: Memory 
     class Memory {
         internal val boards = ConcurrentHashMap<Long, MutableMap<Long, List<BoardDeparture>>>()
         internal val trips = ConcurrentHashMap<Pair<Long, String>, CandidateTrip>()
+
+        /** Abfahrtszeit laut Tafel, als die Fahrt geladen wurde: Hat sie sich seither geändert, sind ihre Zeiten alt. */
+        internal val loadedFor = ConcurrentHashMap<Pair<Long, String>, Instant>()
         internal val near = ConcurrentHashMap<Pair<Long, Long>, List<StationArea>>()
     }
 
@@ -49,9 +52,9 @@ class CachingTimetable(private val inner: Timetable, private val memory: Memory 
 
     override suspend fun trip(station: StationArea, departure: BoardDeparture): CandidateTrip? {
         val key = station.id to departure.id
-        trips[key]?.let { return it }
+        trips[key]?.takeIf { memory.loadedFor[key]?.let { (it - departure.time).absoluteValue < 1.minutes } != false }?.let { return it }
         return runCatching { inner.trip(station, departure) }
-            .onSuccess { t -> if (t != null) trips[key] = t }
+            .onSuccess { t -> if (t != null) { trips[key] = t; memory.loadedFor[key] = departure.time } }
             .getOrElse { e ->
                 trips.entries.firstOrNull { it.key.second == departure.id }?.value?.boardedAt(station)
                     ?.also { Trace.event("timetable.offline", "what" to "trip", "line" to departure.line) }

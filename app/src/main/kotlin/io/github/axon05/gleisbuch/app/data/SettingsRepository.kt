@@ -50,15 +50,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settings.edit { it[modelKey] = on }
     }
 
-    private val tagKey = booleanPreferencesKey("autopilot_tag")
-
-    /** Check-ins des Autopiloten bei Träwelling mit einem Tag kennzeichnen. An, bis der Nutzer es ausschaltet. */
-    val autopilotTag: Flow<Boolean> = context.settings.data.map { it[tagKey] ?: true }
-
-    suspend fun setAutopilotTag(on: Boolean) {
-        context.settings.edit { it[tagKey] = on }
-    }
-
     private val welcomeKey = stringSetPreferencesKey("welcome_open")
     private val welcomeUserKey = stringPreferencesKey("welcome_user")
 

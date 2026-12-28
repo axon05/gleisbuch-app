@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -140,7 +141,7 @@ internal fun JourneyFinale(plan: NetworkPlan?, last: JourneyState.Finished?, poi
                             Number(if (d.inWholeMinutes >= 60) stringResource(R.string.finale_hours, min / 60, min % 60) else stringResource(R.string.finale_minutes, min), stringResource(R.string.finale_time))
                         }
                         summary.km?.let { Number(stringResource(R.string.finale_km, it * counted.value), stringResource(R.string.finale_distance)) }
-                        summary.points?.let { Number((it * counted.value).roundToInt().toString(), stringResource(R.string.finale_points)) }
+                        summary.points?.let { Number((it * counted.value).roundToInt().toString(), pluralStringResource(R.plurals.finale_points, (it * counted.value).roundToInt())) }
                     }
                     summary.stops.forEachIndexed { i, stop ->
                         val reveal = Modifier.graphicsLayer {

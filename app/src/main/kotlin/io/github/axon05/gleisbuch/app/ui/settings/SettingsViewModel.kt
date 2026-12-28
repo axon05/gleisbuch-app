@@ -33,13 +33,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setAutopilotModel(on) }
     }
 
-    val autopilotTag: StateFlow<Boolean> =
-        settings.autopilotTag.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
-    fun setAutopilotTag(on: Boolean) {
-        viewModelScope.launch { settings.setAutopilotTag(on) }
-    }
-
     val greeting: StateFlow<Boolean> =
         settings.greeting.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 

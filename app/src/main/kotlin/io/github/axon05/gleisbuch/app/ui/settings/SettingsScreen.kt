@@ -42,7 +42,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Sell
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -256,7 +255,6 @@ fun SettingsPageScreen(page: SettingsPage, onBack: () -> Unit, onDebugLog: () ->
 @Composable
 private fun AutopilotSection(viewModel: SettingsViewModel, account: AccountViewModel = hiltViewModel()) {
     val model by viewModel.autopilotModel.collectAsStateWithLifecycle()
-    val tag by viewModel.autopilotTag.collectAsStateWithLifecycle()
     val coRiders by viewModel.coRiders.collectAsStateWithLifecycle()
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.all { it }) viewModel.setCoRiders(true)
@@ -273,13 +271,12 @@ private fun AutopilotSection(viewModel: SettingsViewModel, account: AccountViewM
         io.github.axon05.gleisbuch.app.ui.checkin.VisibilityChoice(state.shown?.defaultStatusVisibility, line) { problem = null; account.change("defaultStatusVisibility", it) }
         (problem ?: state.failed?.takeIf { state.shown == null }?.text(res))?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     }
-    SettingsStop(stringResource(R.string.autopilot_model), Icons.Filled.AutoMode, line, stagger, 1, 5, stringResource(R.string.autopilot_model_text), checked = model, onChecked = viewModel::setAutopilotModel)
-    SettingsStop(stringResource(R.string.autopilot_tag), Icons.Filled.Sell, line, stagger, 2, 5, stringResource(R.string.autopilot_tag_text), checked = tag, onChecked = viewModel::setAutopilotTag)
-    SettingsStop(stringResource(R.string.co_riders), Icons.Filled.Group, line, stagger, 3, 5, stringResource(R.string.co_riders_text), checked = coRiders, onChecked = { on ->
+    SettingsStop(stringResource(R.string.autopilot_model), Icons.Filled.AutoMode, line, stagger, 1, 4, stringResource(R.string.autopilot_model_text), checked = model, onChecked = viewModel::setAutopilotModel)
+    SettingsStop(stringResource(R.string.co_riders), Icons.Filled.Group, line, stagger, 2, 4, stringResource(R.string.co_riders_text), checked = coRiders, onChecked = { on ->
         if (on) ask.launch(BleCoRiders.permissions().toTypedArray()) else viewModel.setCoRiders(false)
     })
     SettingsStop(
-        stringResource(R.string.welcome_again), Icons.Filled.Replay, line, stagger, 4, 5,
+        stringResource(R.string.welcome_again), Icons.Filled.Replay, line, stagger, 3, 4,
         stringResource(if (again == true) R.string.welcome_again_ready else R.string.welcome_again_text), onClick = viewModel::showAutopilotWelcome,
     )
 }

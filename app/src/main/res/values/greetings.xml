@@ -30,7 +30,7 @@
         <item>The day is slowly coasting to a stop.</item>
         <item>One more ride, or is the sofa your terminus?</item>
         <item>Evening mood on every track, %1$s.</item>
-        <item>Lovely to still catch you!</item>
+        <item>Lovely to catch you this late!</item>
         <item>Time to count the kilometres of the day.</item>
         <item>Heading home or off on an adventure, %1$s?</item>
     </string-array>
@@ -67,7 +67,7 @@
         <item>In %3$s minutes, %1$s will be in %2$s.</item>
         <item>Destination: %2$s. On board: %1$s.</item>
         <item>Heads up, %2$s: %1$s is coming.</item>
-        <item>Give %2$s a wave, that is where %1$s is going.</item>
+        <item>Give %2$s a wave: that is where %1$s is going.</item>
         <item>Where is %1$s, anyway? Off to %2$s.</item>
         <item>%3$s minutes of riding still ahead for %1$s.</item>
         <item>On the line in front of you: %1$s, bound for %2$s.</item>
@@ -78,7 +78,7 @@
         <item>Busy tracks: %1$s familiar faces out there.</item>
         <item>Your feed is in motion. %1$s journeys are under way.</item>
         <item>%1$s lights drift through the network, and you know them all.</item>
-        <item>A full %1$s of you are not sitting still.</item>
+        <item>No fewer than %1$s of you are on the move.</item>
         <item>Count along: %1$s on the road. And you?</item>
     </string-array>
     <string-array name="greet_aboard">
@@ -100,7 +100,7 @@
         <item>%2$s kilometres in one day. Hats off, %1$s!</item>
         <item>Long distance suits %1$s: %2$s kilometres so far today.</item>
         <item>Right up front: %1$s with %2$s kilometres.</item>
-        <item>%1$s is shrinking the country, by %2$s kilometres.</item>
+        <item>%1$s is shrinking the country by %2$s kilometres.</item>
     </string-array>
     <string-array name="greet_today">
         <item>%1$s rides are already in the feed today.</item>
@@ -128,7 +128,7 @@
         <item>Open line as far as the eye can see.</item>
         <item>All quiet on the network. A good opportunity.</item>
         <item>No journey in sight. Yours could be the first.</item>
-        <item>Every switch is set and nobody is moving. Yet.</item>
+        <item>All the points are set and nobody is moving. Yet.</item>
         <item>The rails are all yours right now.</item>
     </string-array>
     <!-- Special days, computed in Feasts.kt. No flags or national symbols. -->
@@ -144,7 +144,7 @@
     </string-array>
     <string-array name="greet_valentine">
         <item>Glad you are here, %1$s. Just saying.</item>
-        <item>Valentine’s Day: two travel further.</item>
+        <item>Valentine’s Day: you get further as two.</item>
         <item>Every line has a little heart today.</item>
     </string-array>
     <string-array name="greet_carnival">
@@ -180,7 +180,7 @@
     <string-array name="greet_mothers">
         <item>Mother’s Day. A visit beats a thousand flowers.</item>
         <item>Some lines lead straight home today, %1$s.</item>
-        <item>Called already? The train can wait a moment.</item>
+        <item>Called her yet? The train can wait a moment.</item>
     </string-array>
     <string-array name="greet_ascension">
         <item>Ascension Day, %1$s. We stay on the rails.</item>
@@ -254,7 +254,7 @@
     </string-array>
     <string-array name="greet_christmas">
         <item>Merry Christmas, %1$s. Safe travels.</item>
-        <item>Leftovers in the dining car, who is in?</item>
+        <item>Leftovers in the dining car. Who is in?</item>
         <item>Between cookies and couch there is room for a ride.</item>
     </string-array>
     <string-array name="greet_newyearseve">
@@ -352,7 +352,7 @@
     <string-array name="greet_comingout">
         <item>Coming Out Day. You choose departure and pace.</item>
         <item>Some announcements take courage, %1$s. Respect.</item>
-        <item>Now leaving the closet, doors open automatically.</item>
+        <item>Now leaving the closet. Doors open automatically.</item>
     </string-array>
     <string-array name="greet_rail1971">
         <item>26 September 1971: the first German Intercity departs.</item>

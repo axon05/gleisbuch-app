@@ -56,14 +56,12 @@ class TraewellingTimetable @Inject constructor(
             // Gar keine Antwort ist etwas anderes als eine leere Tafel: Der Fehler geht weiter, statt als "hier fährt
             // nichts" zwei Minuten im Speicher zu liegen.
             if (answers.all { it.isFailure }) throw answers.first().exceptionOrNull()!!
-            answers.flatMap { it.getOrDefault(emptyList()) }
+            boardAround(answers.flatMap { it.getOrDefault(emptyList()) }, around)
         }
-            .filter { d -> d.planned()?.let { (it - around).inWholeMinutes in -12..12 } == true }
-            .distinctBy { it.tripId }
         Trace.event("board", "station" to station.name, "siblings" to siblings.map { it.name }, "departures" to board.size)
         // Für die Richtung braucht es den nächsten Halt, und den kennt nur die Fahrt. Darum nur die Abfahrten nah am
         // Moment, höchstens acht: Wir wollen den Fahrplan lesen, nicht Träwelling auswendig lernen.
-        val close = board.sortedBy { d -> d.planned()!!.let { (it - around).absoluteValue } }.take(8).map { it.tripId }.toSet()
+        val close = board.sortedBy { d -> (d.leaves()!! - around).absoluteValue }.take(8).map { it.tripId }.toSet()
         val loaded = kotlinx.coroutines.coroutineScope {
             board.filter { it.tripId in close }.map { d -> async { d.tripId to runCatching { trip(d) }.getOrNull() } }.awaitAll().toMap()
         }
@@ -113,14 +111,25 @@ class TraewellingTimetable @Inject constructor(
         return checkin.trip(id, line, background = true).also { trips[id] = now to it }
     }
 
-    private fun TrwlDeparture.planned(): Instant? = (plannedWhen ?: `when`)?.let(Instant::parse)
-
     private val kotlin.time.Duration.absoluteValue get() = if (isNegative()) -this else this
 
     private companion object {
         const val FRESH_MS = 60_000L
     }
 }
+
+private fun TrwlDeparture.planned(): Instant? = (plannedWhen ?: `when`)?.let(Instant::parse)
+
+/** Wann es wirklich losgeht: mit Verspätung, sonst nach Plan. */
+private fun TrwlDeparture.leaves(): Instant? = (`when` ?: plannedWhen)?.let(Instant::parse)
+
+/**
+ * Was um [around] herum wirklich abfährt. Es zählt die echte Abfahrt, nicht die geplante: Wer in einen Zug mit 25 Minuten
+ * Verspätung steigt, sucht ihn jetzt und nicht vor 25 Minuten.
+ */
+internal fun boardAround(departures: List<TrwlDeparture>, around: Instant): List<TrwlDeparture> = departures
+    .filter { d -> d.leaves()?.let { (it - around).inWholeMinutes in -12..12 } == true }
+    .distinctBy { it.tripId }
 
 /** Träwelling-Halt in die Sprache des Autopiloten. */
 fun TrwlStopover.toStop() = TripStop(

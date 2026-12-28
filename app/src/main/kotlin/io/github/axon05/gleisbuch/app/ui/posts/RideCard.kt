@@ -350,7 +350,7 @@ fun RideCard(initial: TrwlStatus, onAuthor: (UserSummary) -> Unit, modifier: Mod
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        stringResource(R.string.ride_stats, ride.distance / 1000.0, ride.duration.toInt(), ride.points),
+                        pluralStringResource(R.plurals.ride_stats, ride.points, ride.distance / 1000.0, ride.duration.toInt(), ride.points),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),

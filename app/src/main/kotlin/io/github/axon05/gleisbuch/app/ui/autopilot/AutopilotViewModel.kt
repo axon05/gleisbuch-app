@@ -54,6 +54,7 @@ class AutopilotViewModel @Inject constructor(
     val points: StateFlow<Map<Long, Int>> = controller.points
 
     val checkInFailed = controller.checkInFailed
+    val checkInProblem = controller.checkInProblem
     val exitFailed = controller.exitFailed
     fun retryCheckIn() = controller.retryCheckIn()
     fun retryExit(statusId: Long) = controller.retryExit(statusId)

@@ -195,6 +195,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -207,6 +208,7 @@ import androidx.compose.ui.graphics.compositeOver
 import io.github.axon05.gleisbuch.app.ui.components.StatusBarScrim
 import io.github.axon05.gleisbuch.app.ui.components.GleisCard
 import io.github.axon05.gleisbuch.app.ui.components.SectionTitle
+import io.github.axon05.gleisbuch.app.ui.posts.LoadMoreNearEnd
 import io.github.axon05.gleisbuch.app.ui.posts.PostListState
 import io.github.axon05.gleisbuch.app.ui.posts.postItems
 import io.github.axon05.gleisbuch.shared.UserSummary
@@ -257,13 +259,8 @@ fun SightingsScreen(
     }
 
     // Kurz vor dem Ende schon die nächste Seite holen, damit das Scrollen nicht stockt. Stockt eh genug im Netz.
-    val nearEnd by remember(listState) {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= listState.layoutInfo.totalItemsCount - 3
-        }
-    }
-    LaunchedEffect(nearEnd, state) { if (nearEnd && state is PostListState.Content) list.loadMore() }
+    val content = state as? PostListState.Content
+    LoadMoreNearEnd(listState, content?.nextCursor, content?.posts?.size ?: 0) { list.loadMore() }
 
     val refreshing = (state as? PostListState.Content)?.refreshing == true
     val pullState = rememberPullToRefreshState()
@@ -1292,7 +1289,7 @@ private fun TitlePageContent(page: TitlePage, ride: HeaderRide?) {
         is TitlePage.Points -> {
             PullTitle("${page.points}", big, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(6.dp))
-            RevealText(stringResource(R.string.header_points_km, page.km), small, from = 0.15f, color = muted, scrollOnce = true)
+            RevealText(pluralStringResource(R.plurals.header_points_km, page.points, page.km), small, from = 0.15f, color = muted, scrollOnce = true)
         }
     }
 }

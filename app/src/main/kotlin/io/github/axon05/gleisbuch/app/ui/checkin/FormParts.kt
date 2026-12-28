@@ -118,7 +118,7 @@ internal fun PurposeChoice(selected: Int, line: Color, onSelect: (Int) -> Unit) 
 
 private const val TAGS_OPEN = 3
 
-/** Die gesetzten Angaben als Chips; "Angabe" zeigt, was es noch gibt. */
+/** Die gesetzten Angaben als Chips, jede mit einem × zum Entfernen; "Angabe" zeigt, was es noch gibt. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TagChoice(tags: Map<String, String>, suggestions: List<TrwlTagSuggestion>, line: Color, onChange: (Map<String, String>) -> Unit) {
@@ -129,7 +129,7 @@ internal fun TagChoice(tags: Map<String, String>, suggestions: List<TrwlTagSugge
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tags.forEach { (key, value) ->
                 val icon = tagLabel(key).first
-                StopChip(tagText(TrwlTag(key, value)), line, { editing = key }, selected = true) { LineIcon(icon) }
+                StopChip(tagText(TrwlTag(key, value)), line, { editing = key }, selected = true, onRemove = { haptics.select(); onChange(tags - key) }) { LineIcon(icon) }
             }
             // Die drei häufigsten, die noch fehlen, gleich dazu.
             TagKeys.ALL.filter { it !in tags }.take(TAGS_OPEN).forEach { key ->
@@ -182,8 +182,9 @@ internal fun TagSheet(
     val own = key.isEmpty()
     var name by remember(key) { mutableStateOf(key) }
     var text by remember(key) { mutableStateOf(value) }
-    val fixed = key == TagKeys.SOCIAL_STATUS
-    val label = if (own) stringResource(R.string.tags_own) else tagLabel(key).second ?: key
+    // Nicht frei tippen: feste Auswahl, oder von Gleisbuch gesetzt (dann nur entfernen).
+    val fixed = key == TagKeys.SOCIAL_STATUS || key in TagKeys.OWN
+    val label = if (own) stringResource(R.string.tags_own) else tagLabel(key).second?.ifEmpty { value } ?: key
     val options = (suggestions.filter { it.key == key }.map { it.value } + tagPresets(key)).distinct().take(12)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(

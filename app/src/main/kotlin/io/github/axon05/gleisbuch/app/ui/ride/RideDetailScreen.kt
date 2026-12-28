@@ -456,7 +456,7 @@ internal fun FactGrid(facts: RideFacts, modifier: Modifier = Modifier) {
             add(Tile(durationText(m), stringResource(R.string.ride_travel_time), note))
         }
         facts.averageKmh?.let { add(Tile(it.toString(), stringResource(R.string.ride_kmh), stringResource(R.string.ride_average))) }
-        add(Tile(facts.points.toString(), stringResource(R.string.finale_points), facts.pointsPerKm?.let { stringResource(R.string.ride_points_per_km, it) }))
+        add(Tile(facts.points.toString(), pluralStringResource(R.plurals.finale_points, facts.points), facts.pointsPerKm?.let { stringResource(R.string.ride_points_per_km, it) }))
         facts.stopsBetween?.let { n ->
             add(Tile(n.toString(), stringResource(R.string.ride_stops_between),
                 if (facts.cancelledStops > 0) stringResource(R.string.ride_cancelled_count, facts.cancelledStops) else null))

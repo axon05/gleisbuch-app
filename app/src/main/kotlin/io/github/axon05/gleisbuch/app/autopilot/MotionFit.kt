@@ -59,7 +59,7 @@ class MotionFit private constructor(private var delays: DoubleArray) {
     /** Wie gut die Fahrt [leg] das Fenster bis [end] erklärt; die Verspätungen, die passen, gewinnen dabei Gewicht. */
     fun explain(leg: ModelLeg, end: Instant, shake: Shake, temper: Double): Double {
         val mid = end - (ShakeWindows.SECONDS / 2).seconds
-        val next = DoubleArray(delays.size) { i -> delays[i] * Math.pow(chance(place(leg, mid - DELAYS[i])).at(shake), temper) }
+        val next = DoubleArray(delays.size) { i -> delays[i] * Math.pow(chance(place(leg, mid - DELAYS[i] - leg.late)).at(shake), temper) }
         val sum = next.sum()
         if (sum <= 0.0) return 1.0
         delays = DoubleArray(next.size) { next[it] / sum }
@@ -69,24 +69,7 @@ class MotionFit private constructor(private var delays: DoubleArray) {
     private enum class Place { Foot, Standing, Rolling, Either }
 
     /** Wo man um [t] wäre, wenn die Fahrt auf die Sekunde nach Plan führe. */
-    private fun place(leg: ModelLeg, t: Instant): Place {
-        val departs = leg.board.departure ?: return Place.Foot
-        // Nur Einstieg und die ersten Halte zählen. Auf langer Strecke sagt die Ortung mehr, und ein ICE auf neuem Gleis
-        // rüttelt weniger als ein Handy in unruhigen Händen.
-        if (t < departs || t > departs + HORIZON) return Place.Foot
-        val stops = leg.trip.stops
-        for (k in leg.trip.boardIndex + 1..stops.lastIndex) {
-            val arrives = stops[k].arrival ?: continue
-            val out = k == (leg.exit ?: stops.lastIndex)
-            if (t >= arrives && out) return Place.Foot
-            if (out || t < arrives - 10.seconds) return Place.Rolling
-            val leaves = stops[k].departure ?: arrives
-            // Fahrpläne nennen Minuten: Steht im Plan keine Haltezeit, steht die Bahn trotzdem kurz.
-            if (leaves - arrives >= 20.seconds && t >= arrives && t < leaves) return Place.Standing
-            if (t < maxOf(leaves, arrives + 30.seconds) + 10.seconds) return Place.Either
-        }
-        return Place.Foot
-    }
+    private fun place(leg: ModelLeg, t: Instant): Place = placeOn(leg, t, HORIZON)
 
     companion object {
         private val HORIZON: Duration = 6.minutes
@@ -119,5 +102,59 @@ class MotionFit private constructor(private var delays: DoubleArray) {
 
         /** Dasselbe Fenster, wenn man in keiner Fahrt sitzt: der Maßstab, an dem sich jede Fahrt messen lassen muss. */
         fun onFoot(shake: Shake, temper: Double): Double = Math.pow(FOOT.at(shake), temper)
+
+        /** Ob die ersten Minuten von [leg] vorbei sind. */
+        fun past(leg: ModelLeg, end: Instant): Boolean = leg.board.departure?.let { end > it + leg.late + HORIZON } == true
+
+        /** Ob das Fenster bis [end] in die ersten Minuten der Fahrt fällt. Nur die bewertet auch [explain]. */
+        fun early(leg: ModelLeg, end: Instant): Boolean {
+            val departs = (leg.board.departure ?: return false) + leg.late
+            // Mit großer geratener Verspätung wäre jede Fahrt „gerade erst abgefahren“.
+            return leg.late <= 3.minutes && end - (ShakeWindows.SECONDS / 2).seconds in departs..departs + HORIZON
+        }
+
+        /** Wo man um [t] wäre, wenn [leg] auf die Sekunde nach Plan führe; ab [horizon] nach der Abfahrt gilt nichts mehr. */
+        private fun placeOn(leg: ModelLeg, t: Instant, horizon: Duration): Place {
+            val departs = leg.board.departure ?: return Place.Foot
+            // Nur Einstieg und die ersten Halte zählen. Auf langer Strecke sagt die Ortung mehr, und ein ICE auf neuem Gleis
+            // rüttelt weniger als ein Handy in unruhigen Händen.
+            if (t < departs || t > departs + horizon) return Place.Foot
+            val stops = leg.trip.stops
+            for (k in leg.trip.boardIndex + 1..stops.lastIndex) {
+                val arrives = stops[k].arrival ?: continue
+                val out = k == (leg.exit ?: stops.lastIndex)
+                if (t >= arrives && out) return Place.Foot
+                if (out || t < arrives - 10.seconds) return Place.Rolling
+                val leaves = stops[k].departure ?: arrives
+                // Fahrpläne nennen Minuten: Steht im Plan keine Haltezeit, steht die Bahn trotzdem kurz.
+                if (leaves - arrives >= 20.seconds && t >= arrives && t < leaves) return Place.Standing
+                if (t < maxOf(leaves, arrives + 30.seconds) + 10.seconds) return Place.Either
+            }
+            return Place.Foot
+        }
+
+        /**
+         * Wie gut eine ganze Geschichte aus Fahrten und Fußwegen zu allem passt, was das Handy gespürt hat, als Logarithmus.
+         * Jede Fahrt darf für sich verspätet sein; dazwischen steht oder geht man.
+         */
+        fun story(legs: List<ModelLeg>, shakes: List<Pair<Instant, Shake>>, sigmaS: Double, earlyS: Double, temper: Double): Double {
+            val turns = legs.zipWithNext { a, b ->
+                val off = a.exitStop?.arrival
+                val on = b.board.departure
+                if (off == null || on == null) Instant.DISTANT_FUTURE else off + (on - off) / 2
+            }
+            return legs.indices.sumOf { i ->
+                val mine = shakes.filter { (at, _) -> (i == 0 || at >= turns[i - 1]) && (i == legs.lastIndex || at < turns[i]) }
+                val prior = prior(sigmaS, earlyS)
+                val logs = DELAYS.indices.map { d ->
+                    Math.log(prior[d]) + mine.sumOf { (at, shake) -> temper * Math.log(chance(placeOn(legs[i], at - (ShakeWindows.SECONDS / 2).seconds - DELAYS[d], Duration.INFINITE)).at(shake)) }
+                }
+                val top = logs.max()
+                top + Math.log(logs.sumOf { exp(it - top) })
+            }
+        }
+
+        /** Dasselbe Fenster in einem Fahrzeug, von dem niemand weiß, wann es hält. */
+        fun inStranger(shake: Shake, temper: Double): Double = Math.pow(EITHER.at(shake), temper)
     }
 }

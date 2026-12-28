@@ -87,12 +87,18 @@ class AutopilotController @Inject constructor(
     private val _checkInFailed = MutableStateFlow<AutopilotEffect.CheckIn?>(null)
     val checkInFailed: StateFlow<AutopilotEffect.CheckIn?> = _checkInFailed.asStateFlow()
 
+    /** Der Grund zu [checkInFailed]. */
+    private val _checkInProblem = MutableStateFlow<CheckInProblem?>(null)
+    val checkInProblem: StateFlow<CheckInProblem?> = _checkInProblem.asStateFlow()
+
     /** Ausstiege, die bei Träwelling noch nicht angekommen sind (Status → Halt). */
     private val _exitFailed = MutableStateFlow<Map<Long, TripStop>>(emptyMap())
     val exitFailed: StateFlow<Map<Long, TripStop>> = _exitFailed.asStateFlow()
 
     /** Nur Debug-Simulation: So viele der nächsten Check-ins schlagen fehl, um die Störung zu sehen. */
     @Volatile var simulatedFailures = 0
+    /** Nur Simulator: der Grund, den die gespielte Absage nennt. */
+    @Volatile var simulatedProblem: CheckInProblem = CheckInProblem.Down(503)
 
     /** War die letzte Fahrt ein Testlauf? Ihre Status-Nummern sind erfunden und dürfen nie zu Träwelling. */
     @Volatile private var lastWasDry = false
@@ -259,6 +265,9 @@ class AutopilotController @Inject constructor(
     fun start(planned: Set<String>, destination: Long?, destinationName: String?, setup: JourneySetup = JourneySetup()): Boolean {
         // Eingerasteter Simulator: Jede neue Fahrt ist wieder eine Testfahrt, auch die aus der App.
         if (simulationPinned) dryRun = true
+        // Was nach dem Ende der letzten Reise noch ankam, gehört nicht in diese. Eine Uhrzeit von dort stellte sonst die
+        // Uhr des Modells vor, und es stieg stundenlang niemand ein.
+        while (inputs.tryReceive().isSuccess) Unit
         // Testlauf (Simulation oder Trockenlauf) nie nach einem Neustart fortsetzen: Dann wäre dryRun weg, und die
         // Testfahrt checkte plötzlich echt ein.
         journal.start(Journal.Header(now().toEpochMilliseconds(), planned, destination, destinationName, simulated = simulated != null || dryRun, setup = setup))
@@ -577,6 +586,7 @@ class AutopilotController @Inject constructor(
                     if (simulatedFailures > 0) {
                         simulatedFailures--
                         Trace.event("net.checkIn", "pseudo" to true, "ok" to false)
+                        _checkInProblem.value = simulatedProblem
                         _checkInFailed.value = effect
                         return
                     }
@@ -626,7 +636,9 @@ class AutopilotController @Inject constructor(
                     tagCheckIn(it.status)
                 }.onFailure {
                     Trace.event("net.checkIn", "ok" to false, "error" to it.javaClass.simpleName,
+                        "code" to (it as? io.github.axon05.gleisbuch.app.data.TraewellingException)?.status,
                         "conflicts" to (it as? io.github.axon05.gleisbuch.app.data.CheckinConflictException)?.conflicts?.map { c -> c.id })
+                    _checkInProblem.value = CheckInProblem.of(it)
                     _checkInFailed.value = effect
                     fail("check-in", it)
                 }
@@ -644,18 +656,12 @@ class AutopilotController @Inject constructor(
         checkin.checkin(request.copy(with = request.with?.minus(e.users.toSet())?.ifEmpty { null }))
     }
 
-    /** Kennzeichen und freies Event als Tags. Beiwerk: Scheitert es, bleibt der Check-in trotzdem gültig. */
+    /** Das selbst eingetippte Event als Tag. Beiwerk: Scheitert es, bleibt der Check-in trotzdem gültig. */
     private suspend fun tagCheckIn(status: io.github.axon05.gleisbuch.shared.TrwlStatus) {
-        val tags = buildList {
-            if (settings.autopilotTag.first()) add(GleisbuchTags.AUTOPILOT to GleisbuchTags.AUTOPILOT_VALUE)
-            setup.openEvent?.let { add(GleisbuchTags.EVENT to it) }
-        }
-        var current = status
-        for ((key, value) in tags) {
-            runCatching { checkin.addTag(current, key, value) }
-                .onSuccess { current = it; Trace.event("net.tag", "ok" to true, "key" to key) }
-                .onFailure { Trace.event("net.tag", "ok" to false, "key" to key, "error" to it.javaClass.simpleName) }
-        }
+        val event = setup.openEvent ?: return
+        runCatching { checkin.addTag(status, GleisbuchTags.EVENT, event) }
+            .onSuccess { Trace.event("net.tag", "ok" to true, "key" to GleisbuchTags.EVENT) }
+            .onFailure { Trace.event("net.tag", "ok" to false, "key" to GleisbuchTags.EVENT, "error" to it.javaClass.simpleName) }
     }
 
     private fun fail(what: String, e: Throwable) {

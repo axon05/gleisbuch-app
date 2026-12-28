@@ -16,6 +16,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -23,9 +25,10 @@ import kotlin.time.Instant
  * dann ohne Träwelling; Träwelling bleibt fürs Einchecken, und das ist in der Simulation ohnehin nur gespielt.
  * Erreichbar über `adb reverse tcp:8765 tcp:8765`.
  */
-class SimHttpTimetable(private val base: String) : Timetable {
+class SimHttpTimetable(private val base: String, private val clock: () -> Instant = { Clock.System.now() }) : Timetable {
     private val json = Json { ignoreUnknownKeys = true }
-    private val trips = ConcurrentHashMap<String, SimTrip>()
+    /** Kurz gemerkt, nach der Uhr der Nachstellung: Bei Tempo 1000 wären 10 echte Sekunden alte Zeiten von vor einer Viertelstunde. */
+    private val trips = ConcurrentHashMap<String, Pair<Instant, SimTrip>>()
     private val tracks = ConcurrentHashMap<Long, MutableMap<String, LatLon>>()
     private val boardStop = ConcurrentHashMap<String, Long>()
 
@@ -84,20 +87,27 @@ class SimHttpTimetable(private val base: String) : Timetable {
         }
     }
 
+    private fun SimTrip.stops() = stops.map { c ->
+        TripStop(
+            stationId = c.id, name = c.name, at = c.lat?.let { lat -> c.lon?.let { LatLon(lat, it) } },
+            arrivalPlanned = c.arrP?.let(Instant::parse), arrivalReal = c.arrR?.let(Instant::parse),
+            departurePlanned = c.depP?.let(Instant::parse), departureReal = c.depR?.let(Instant::parse),
+            platform = c.platform, cancelled = c.cancelled,
+        )
+    }
+
+    /** Neue Live-Zeiten, wie beim echten Fahrplan. Ohne das blieb in der Simulation jede Fahrt bei den Zeiten vom Einsteigen. */
+    override suspend fun refresh(trip: CandidateTrip): List<TripStop>? =
+        json.decodeFromString<SimTrip>(get("/trip", "id" to trip.departure.id)).stops()
+
     override suspend fun platforms(station: StationArea): Map<String, LatLon> = tracks[station.id].orEmpty()
 
     override suspend fun trip(station: StationArea, departure: BoardDeparture): CandidateTrip? {
-        val t = trips[departure.id] ?: runCatching { json.decodeFromString<SimTrip>(get("/trip", "id" to departure.id)) }
+        val now = clock()
+        val t = trips[departure.id]?.takeIf { (now - it.first).absoluteValue < 10.seconds }?.second ?: runCatching { json.decodeFromString<SimTrip>(get("/trip", "id" to departure.id)) }
             .onFailure { Trace.event("sim.error", "message" to "trip: ${it.message}") }
-            .getOrNull()?.also { trips[departure.id] = it } ?: return null
-        val stops = t.stops.map { c ->
-            TripStop(
-                stationId = c.id, name = c.name, at = c.lat?.let { lat -> c.lon?.let { LatLon(lat, it) } },
-                arrivalPlanned = c.arrP?.let(Instant::parse), arrivalReal = c.arrR?.let(Instant::parse),
-                departurePlanned = c.depP?.let(Instant::parse), departureReal = c.depR?.let(Instant::parse),
-                platform = c.platform, cancelled = c.cancelled,
-            )
-        }
+            .getOrNull()?.also { trips[departure.id] = now to it } ?: return null
+        val stops = t.stops()
         // Einstieg: derselbe Halt, sonst der nächstgelegene mit passender Abfahrtszeit.
         val want = boardStop[departure.id] ?: station.id
         val board = stops.indexOfFirst { it.stationId == want }.takeIf { it >= 0 }

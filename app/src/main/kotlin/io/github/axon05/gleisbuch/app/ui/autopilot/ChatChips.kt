@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -34,10 +36,12 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.axon05.gleisbuch.app.R
 
 /** Lesbare Schrift auf einer Linienfarbe: dunkel auf Hellem, weiß auf Dunklem. */
 internal fun inkOn(line: Color): Color = if (line.luminance() > 0.35f) Color(0xFF07110C) else Color.White
@@ -53,6 +57,8 @@ internal fun StopChip(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     enabled: Boolean = true,
+    /** Mit × am Ende, das die Antwort wieder wegnimmt. */
+    onRemove: (() -> Unit)? = null,
     leading: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -70,14 +76,19 @@ internal fun StopChip(
             .border(LINE_BORDER, line, CircleShape)
             .selectable(selected, touch, ripple(color = line), enabled, Role.Button, onClick)
             .heightIn(min = 44.dp)
-            .padding(start = 8.dp, end = 18.dp),
+            .padding(start = 8.dp, end = if (onRemove == null) 18.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides if (selected) ink else line) {
             leading()
         }
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        onRemove?.let {
+            Box(Modifier.size(48.dp, 44.dp).clip(CircleShape).clickable(enabled, role = Role.Button, onClick = it), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tags_remove_named, label), modifier = Modifier.size(18.dp), tint = ink)
+            }
+        }
     }
 }
 

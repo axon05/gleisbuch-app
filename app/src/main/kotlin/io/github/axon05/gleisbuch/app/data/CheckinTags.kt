@@ -49,7 +49,7 @@ object TagKeys {
     /** In der Reihenfolge, in der man sie braucht. */
     val ALL = listOf(TICKET, TRAVEL_CLASS, WAGON, SEAT, SOCIAL_STATUS, LOCOMOTIVE_CLASS, VEHICLE_NUMBER, WAGON_CLASS, PRICE, ROLE, PASSENGER_RIGHTS, JOURNEY_NUMBER)
 
-    /** Verwaltet Gleisbuch selbst; im Formular haben sie nichts zu suchen. */
+    /** Setzt nur Gleisbuch selbst: Von Hand anlegen geht nicht, entfernen schon. */
     val OWN = setOf(GleisbuchTags.AUTOPILOT, GleisbuchTags.EVENT)
 
     private val VALID = Regex("""^\w[^/\n\r%?\\<>]*$""")
@@ -71,5 +71,5 @@ fun tagsFor(rules: List<DefaultTag>, category: String?): Map<String, String> {
     return buildMap { (exact + general).forEach { putIfAbsent(it.key, it.value.trim()) } }
 }
 
-/** Die Tags eines Check-ins, die man im Formular ändern darf. */
-fun List<TrwlTag>.editable(): Map<String, String> = filter { it.key !in TagKeys.OWN }.associate { it.key to it.value }
+/** Die Tags eines Check-ins, die im Formular stehen. Das freie Event hat dort seinen eigenen Platz. */
+fun List<TrwlTag>.editable(): Map<String, String> = filter { it.key != GleisbuchTags.EVENT }.associate { it.key to it.value }

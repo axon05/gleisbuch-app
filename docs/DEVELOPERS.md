@@ -37,11 +37,11 @@ Gradle downloads the right JDK itself. Release builds need the owner's signing k
 - **Drawing** (`JourneyRail.kt`): one path from the plan through all stops to the button, shared by the conversation and
   the closing page (`JourneyFinale.kt`). A stop colours the section after it. `LINE_WIDTH` and `PLAN_FADE` keep plan and
   rail the same line; the dark casing is drawn only between stops.
-- **Träwelling tags:** `gleisbuch:autopilot` marks real Autopilot check-ins (switch in the settings, on by default),
-  `gleisbuch:event` holds an event name typed by hand. Träwelling's own events are sent as the event of the check-in.
+- **Träwelling tags:** the Autopilot sets no tag of its own. `gleisbuch:autopilot` (set up to version 0.2.3) is still
+  shown on older rides and can be removed there. `gleisbuch:event` holds an event name typed by hand. Träwelling's own events are sent as the event of the check-in.
 - **Trace events:** `journey.start` and `net.checkIn` carry `business`, `friends` (count) and `event` (yes/no).
   `net.checkIn.friends` appears when Träwelling refuses a friend and the check-in is repeated without them, `net.tag`
-  when the tag is set, `net.setDestination` with `skipped=removed` when the check-in was deleted meanwhile.
+  when a typed event is saved as a tag, `net.setDestination` with `skipped=removed` when the check-in was deleted meanwhile.
 
 ### Model parameters
 
@@ -82,6 +82,16 @@ departure matches the first jolt gains. Each trip carries a distribution over de
 and arrival have to be late by the same amount. Only the first six minutes after boarding count; later the position says
 more. Jitter of the position while standing counts by time and allows `jitterM` beyond the reported
 accuracy. Parameters `delaySigmaS`, `shakeTemper` and `jitterM`; trace `model.shake` (`shake`, `riding` afterwards). Tests: `MotionFitTest`.
+
+### Rides that contradict the timetable
+
+Trace events: `model.halt` (felt stops against reported ones), `model.late` (a train boarded after its reported time),
+`model.leap` (real-time jump not believed yet), `model.again` (observations replayed after a start without a network),
+`model.back`, `model.rejoin` and `wrong.back` (return to an earlier ride), `contest` (another train overtakes the
+checked-in one), `model.ask` with `reason` (`two trains side by side` is the silent question), `model.heldUp` (`line`, `late` in
+seconds: a held up train goes on as the same ride), `exit.auto` with `model: surely out, last sure stop`.
+Inputs that arrive after a journey has ended are dropped when the next one starts (`AutopilotController.start`).
+Tests: `SeatedRulesTest`, `StandingTrainTest`, `LateTrainTest`, `WrongChangeTest`.
 
 ### Sync edge
 

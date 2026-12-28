@@ -55,11 +55,24 @@ data class ModelParams(
     val sureForS: Double = 30.0,
     val awayM: Double = 250.0,
     /** Im Tunnel misst niemand Meter: So lange (s) gerollt heißt weg vom Bahnsteig, dann reicht diese Geduld (s). */
-    val rolledS: Double = 40.0,
-    val sureForRolledS: Double = 10.0,
+    val rolledS: Double = 60.0,
+    val sureForRolledS: Double = 30.0,
     val likely: Double = 0.9,
     /** Ausgestiegen, auch wenn gerade wieder etwas abfährt: so sicher, und so lange (s) ununterbrochen gegangen. */
     val leftSure: Double = 0.9,
+    /** Umbuchen auf den Zug daneben: Eine einzige Minute Unterschied, die zur Fahrt passt, reicht dafür. */
+    val rivalSure: Double = 0.85,
+    /** Ab hier reicht die halbe Minute. Zwischen [sure] und hier muss der Vorsprung [sureEarlyS] halten: Dort war jeder vierte Check-in falsch. */
+    val sureEarly: Double = 0.85,
+    val sureEarlyS: Double = 30.0,
+    /** So weit muss das Modell einer Fahrt zustimmen, die sonst als Frage erschiene. */
+    val noQuestion: Double = 0.75,
+    val rivalOwn: Double = 0.15,
+    /** So lange ununterbrochen sicher heißt: angekommen in dieser Fahrt. Danach muss ein Rivale länger vorn liegen. */
+    val settledS: Double = 600.0,
+    val settledRivalS: Double = 180.0,
+    /** Weiter weg als das (nach Abzug der Ungenauigkeit) war niemand am Einstieg. */
+    val boardSeenM: Double = 200.0,
     val leftWalkS: Double = 60.0,
     /** So weit (m) zittert eine Ortung im Stehen über ihre eigene Angabe hinaus. */
     val jitterM: Double = 25.0,
@@ -68,6 +81,47 @@ data class ModelParams(
     /** So viel zu früh (s) fährt eine Bahn höchstens üblicherweise ab. */
     val earlySigmaS: Double = 12.0,
     val shakeTemper: Double = 0.5,
+    /** Anteil "sitzt in etwas, das wir nicht kennen", und wie gut es jede Ortung erklärt: mäßig, dafür immer. */
+    val strangerShare: Double = 0.02,
+    val strangerFit: Double = 0.3,
+    /** Fährt später ab als gemeldet: Anteil aller zusammen, übliche Größe (min) und das Äußerste (min). */
+    val lateShare: Double = 0.3,
+    val lateTypicalMin: Double = 5.0,
+    val lateMaxMin: Double = 30.0,
+    /** Springt eine Live-Zeit um mehr Minuten, muss sie sich erst so lange halten, bevor das Modell sie glaubt. */
+    val leapMin: Double = 5.0,
+    val leapHoldS: Double = 300.0,
+    /** Man entfernt sich vom nächsten Halt der Fahrt: so viel bleibt je 30 s. Busse fahren öfter erst einen Bogen. */
+    val wrongWayRail: Double = 0.1,
+    val wrongWayRoad: Double = 0.5,
+    /** Der Zug steht auf freier Strecke, laut Plan führe er: Das passt trotzdem fast so gut wie fahren. */
+    val haltedFit: Double = 0.7,
+    /** An- und Abfahrt an den Halten: Streuung um die gemeldete Minute, und was selbst bei völlig falscher Zeit bleibt. */
+    val haltSigmaS: Double = 35.0,
+    val haltFloor: Double = 0.15,
+    /** Fährt die Fahrt angeblich, aber das Handy hat sich seit der Abfahrt nicht bewegt: so viel bleibt je Beweis. */
+    val unmovedFit: Double = 0.2,
+    /** An einem Halt der eigenen Bahn Schritte gespürt: so viel davon steigt gerade aus. */
+    val stepOutShare: Double = 0.05,
+    /** Wie nah man an einer Bushaltestelle gehen muss, damit es ein Ausstieg sein kann. */
+    val stepOutRoadM: Double = 120.0,
+    /** Gehalten, wo die Fahrt gar keinen Halt hat: so viel bleibt, wenn eine andere dort hält. Ein Signal gibt es überall. */
+    val haltElsewhere: Double = 0.6,
+    /** So lange über die gemeldete Abfahrt am Halt gestanden, ohne Schritte: Ab hier wächst die Verspätung mit. */
+    val standAfterS: Double = 90.0,
+    /** Dasselbe für Bus und Tram, viel weicher: Ampeln halten sie öfter auf als Fahrgäste. */
+    val haltSigmaRoadS: Double = 75.0,
+    val haltFloorRoad: Double = 0.5,
+    /** Umstieg in einen Zug, der nur weiterfährt wie der alte: so viel seltener als jeder andere Umstieg. */
+    val sameWayShare: Double = 0.03,
+    /** Angeblich ausgestiegen, aber keinen Schritt gegangen: So schlecht passt das je halber Minute. */
+    val seatedFit: Double = 0.2,
+    /** Als ausgefallen gemeldet: so viel seltener fährt der Zug doch. Kein Verbot, die Meldung ist manchmal falsch. */
+    val cancelledShare: Double = 0.1,
+    /** Dasselbe, wenn wir schon drin sitzen: Dann spricht die Fahrt selbst gegen die Meldung. */
+    val cancelledRiding: Double = 0.3,
+    /** Schon beim Start des Autopiloten in Fahrt: Der Einstieg ist geraten, also so lange (s) erst einmal zusehen. */
+    val hurryHoldS: Double = 120.0,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }

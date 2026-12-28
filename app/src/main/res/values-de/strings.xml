@@ -110,7 +110,10 @@
     <string name="unmute">Stummschaltung aufheben</string>
     <string name="muted_done">Stummgeschaltet. Die Posts erscheinen nicht mehr in deinem Feed.</string>
     <string name="unmuted_done">Stummschaltung aufgehoben.</string>
-    <string name="ride_stats">%1$.1f km · %2$d min · %3$d Punkte</string>
+    <plurals name="ride_stats">
+        <item quantity="one">%1$.1f km · %2$d min · %3$d Punkt</item>
+        <item quantity="other">%1$.1f km · %2$d min · %3$d Punkte</item>
+    </plurals>
     <string name="ride_platform">Gleis %1$s</string>
     <string name="stat_hours">Stunden im Zug</string>
     <string name="stat_points">Punkte · 7 Tage</string>
@@ -210,7 +213,10 @@
     <string name="checkin_force">Trotzdem einchecken</string>
     <string name="checkin_cancel">Abbrechen</string>
     <string name="checkin_done_title">Eingecheckt</string>
-    <string name="checkin_points">+%1$d Punkte</string>
+    <plurals name="checkin_points">
+        <item quantity="one">+%1$d Punkt</item>
+        <item quantity="other">+%1$d Punkte</item>
+    </plurals>
     <string name="checkin_reason_0">Pünktlich eingecheckt: volle Punkte.</string>
     <string name="checkin_reason_1">Etwas spät eingecheckt: ein Viertel der Punkte.</string>
     <string name="checkin_reason_2">Zu spät eingecheckt: ein Punkt.</string>
@@ -251,7 +257,10 @@
     <string name="header_minutes">%1$d Min.</string>
     <string name="header_until_arrival">bis zur Ankunft</string>
     <string name="header_delay">Min. Verspätung</string>
-    <string name="header_points_km">Punkte · %1$.0f km</string>
+    <plurals name="header_points_km">
+        <item quantity="one">Punkt · %1$.0f km</item>
+        <item quantity="other">Punkte · %1$.0f km</item>
+    </plurals>
     <string name="header_tap_again">Nochmal tippen für die große Ansicht</string>
     <string name="tag_locomotive_class">Baureihe</string>
     <string name="tag_wagon_class">Wagentyp</string>
@@ -353,8 +362,6 @@
     <string name="autopilot_location_needed">Ohne deinen Standort bin ich blind. Magst du ihn erlauben?</string>
     <string name="nav_checkin">Einchecken</string>
     <string name="simulation_mode">SIMULATIONSMODUS</string>
-    <string name="autopilot_tag">Autopilot-Check-ins kennzeichnen</string>
-    <string name="autopilot_tag_text">Hängt bei Träwelling den Tag „Gleisbuch Autopilot“ an Fahrten, die der Autopilot eingecheckt hat.</string>
     <string name="event_title">Event</string>
     <string name="event_none">Kein Event</string>
     <string name="event_choose">Wählen</string>
@@ -402,8 +409,6 @@
     <string name="intro_ask_visibility_text">Ich checke ohne Rückfrage ein. Eine Änderung gilt für alle neuen Check-ins in deinem Träwelling-Konto.</string>
     <string name="intro_ask_model">Darf ich aus deinem ganzen Weg entscheiden, worin du sitzt?</string>
     <string name="intro_ask_model_text">Dann wäge ich jede mögliche Fahrt ab, checke ein, sobald eine feststeht, und frage nur, wenn zwei gleich gut passen.</string>
-    <string name="intro_ask_tag">Dürfen andere sehen, dass ich es war?</string>
-    <string name="intro_ask_tag_text">Dann hänge ich bei Träwelling den Tag „Gleisbuch Autopilot“ an Fahrten, die ich eingecheckt habe.</string>
     <string name="intro_ask_riders">Darf ich mich mit Handys im selben Fahrzeug abstimmen?</string>
     <string name="intro_say_public">Alles klar, deine Fahrten sind für alle da.</string>
     <string name="intro_say_unlisted">Gut, ich hänge sie nicht an die große Glocke. Nur wer den Link hat, findet sie.</string>
@@ -413,8 +418,6 @@
     <string name="intro_say_trusted">Verstanden, nur deine Vertrauten bekommen das mit.</string>
     <string name="intro_say_keep">Gut, dann lasse ich alles, wie es ist.</string>
     <string name="intro_say_model_on">Danke für dein Vertrauen. Ich melde mich nur, wenn es wirklich knapp ist.</string>
-    <string name="intro_say_tag_on">Schön, dann setze ich meinen Namen darunter.</string>
-    <string name="intro_say_tag_off">Kein Problem, ich bleibe im Hintergrund.</string>
     <string name="intro_say_riders_on">Super, zusammen erkennen wir es schneller.</string>
     <string name="intro_say_riders_off">Gut, dann verlasse ich mich ganz auf dein Handy.</string>
     <string name="intro_ready">Das war’s schon. Deine nächste Fahrt übernehme ich!</string>
@@ -455,7 +458,10 @@
     <string name="finale_close">Zurück zur Autopilot-Startseite</string>
     <string name="finale_time">Reisezeit</string>
     <string name="finale_distance">Luftlinie</string>
-    <string name="finale_points">Punkte</string>
+    <plurals name="finale_points">
+        <item quantity="one">Punkt</item>
+        <item quantity="other">Punkte</item>
+    </plurals>
     <string name="finale_hours">%1$d h %2$d min</string>
     <string name="finale_minutes">%1$d min</string>
     <string name="finale_km">%1$.1f km</string>
@@ -477,6 +483,7 @@
     <string name="tags_own">Eigene Angabe</string>
     <string name="tags_name">Name</string>
     <string name="tags_value">Wert</string>
+    <string name="tags_remove_named">%1$s entfernen</string>
     <string name="tags_remove">Entfernen</string>
     <string name="tags_save_failed">Eingecheckt, aber einige Angaben fehlen. Du kannst sie unter „Bearbeiten“ nachtragen.</string>
     <string name="account_sign_in_again">Dafür fehlt Gleisbuch noch eine Erlaubnis von dir bei Träwelling. Melde dich einmal ab und wieder an, dann fragt Träwelling danach.</string>
@@ -493,7 +500,7 @@
     <string name="settings_privacy_hint">Wer was sieht, Vertraute, deine Daten</string>
     <string name="settings_profile">Profil</string>
     <string name="settings_profile_hint">Name, Bild, Text</string>
-    <string name="settings_autopilot_hint">Entscheidungen, Tag, Mitfahrer</string>
+    <string name="settings_autopilot_hint">Sichtbarkeit, Entscheidungen, Mitfahrer</string>
     <string name="settings_app">App</string>
     <string name="settings_app_hint">Begrüßung, Protokoll und Version</string>
     <string name="prevent_index">Vor Suchmaschinen verbergen</string>
@@ -720,7 +727,13 @@
     <string name="say_corrected">Ich lag daneben: Es ist %s. Ich ändere das.</string>
     <string name="say_checking_in">Ich trage dich gerade ein …</string>
     <string name="say_checked_in">Eingecheckt. An jedem Halt prüfe ich, ob du aussteigst.</string>
-    <string name="say_check_in_failed">Träwelling nimmt den Check-in gerade nicht an.</string>
+    <string name="say_check_in_failed">Träwelling kennt diese Fahrt nicht. Ich konnte dich nicht einchecken.</string>
+    <string name="say_overlap">Überschneidet sich mit deinem Check-in in %s. Träwelling nimmt nur einen an.</string>
+    <string name="say_overlap_unknown">Überschneidet sich mit einem anderen Check-in von dir.</string>
+    <string name="say_check_in_offline">Keine Verbindung. Du bist noch nicht eingecheckt.</string>
+    <string name="say_check_in_signed_out">Träwelling hat dich abgemeldet. Melde dich bitte neu an.</string>
+    <string name="say_check_in_down">Träwelling hat gerade eine Störung (%d).</string>
+    <string name="say_check_in_refused">Träwelling hat den Check-in abgelehnt (%d).</string>
     <string name="say_exit_failed">Dein Ausstieg in %s kam bei Träwelling nicht an.</string>
     <string name="say_try_again">Noch einmal versuchen</string>
     <string name="say_doubt">Moment, da stimmt etwas nicht. Ich schaue nach.</string>
@@ -824,7 +837,7 @@
     <string name="notes_requested_one">%1$s möchte dir folgen</string>
     <string name="notes_requested_many">%1$s möchten dir folgen</string>
     <string name="intro_ask_now">Willst du mich gleich einrichten?</string>
-    <string name="intro_ask_now_text">Vier kurze Fragen, dann bin ich startklar. Sonst stelle ich mich beim nächsten Mal wieder vor.</string>
+    <string name="intro_ask_now_text">Drei kurze Fragen, dann bin ich startklar. Sonst stelle ich mich beim nächsten Mal wieder vor.</string>
     <string name="intro_now">Jetzt einrichten</string>
     <string name="intro_later">Später kennenlernen</string>
     <string name="intro_say_now">Super, los geht’s!</string>

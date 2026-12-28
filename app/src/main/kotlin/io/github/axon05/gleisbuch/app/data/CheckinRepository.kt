@@ -58,8 +58,8 @@ sealed interface StatusChange {
 
 /** Tag-Schlüssel von Gleisbuch. Träwelling zeigt eigene Schlüssel so an, wie sie sind. */
 object GleisbuchTags {
+    /** Setzte der Autopilot bis Version 0.2.3. Nur noch, um ihn an älteren Fahrten zu zeigen und zu entfernen. */
     const val AUTOPILOT = "gleisbuch:autopilot"
-    const val AUTOPILOT_VALUE = "Gleisbuch Autopilot"
     /** Event, das Träwelling nicht kennt: vom Nutzer selbst eingetippt. */
     const val EVENT = "gleisbuch:event"
     const val VALUE_MAX = 255
@@ -84,7 +84,7 @@ data class EditDraft(
     val business: Int,
     val event: EventChoice?,
     val destination: TrwlStopover? = null,
-    /** Tags (Schlüssel → Wert) ohne die von Gleisbuch selbst. null = nicht anfassen. */
+    /** Tags (Schlüssel → Wert) ohne das freie Event. Was fehlt, wird gelöscht. null = nicht anfassen. */
     val tags: Map<String, String>? = null,
 )
 
@@ -273,8 +273,7 @@ class CheckinRepository @Inject constructor(private val traewelling: Traewelling
         _changes.emit(StatusChange.Updated(saved))
         val before = current.tags.associate { it.key to it.value }
         val event = (draft.event as? EventChoice.Open)?.name?.trim()?.take(GleisbuchTags.VALUE_MAX)?.ifBlank { null }
-        val wanted = before.filterKeys { it in TagKeys.OWN && it != GleisbuchTags.EVENT } +
-            (draft.tags ?: current.tags.editable()) + listOfNotNull(event?.let { GleisbuchTags.EVENT to it })
+        val wanted = (draft.tags ?: current.tags.editable()) + listOfNotNull(event?.let { GleisbuchTags.EVENT to it })
         var now = saved
         val path = "/v1/status/${current.id}/tags"
         // Ein Schlüssel darf nur einmal vorkommen, deshalb je Tag: neu, ändern oder löschen. Nach jedem Schritt

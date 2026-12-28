@@ -361,7 +361,6 @@ fun AutopilotWelcomeScreen(onLater: () -> Unit, account: AccountViewModel = hilt
     val state by account.state.collectAsStateWithLifecycle()
     val shown = state.shown
     val avatar = LocalMyAvatar.current
-    val tag by settings.autopilotTag.collectAsStateWithLifecycle()
     val coRiders by settings.coRiders.collectAsStateWithLifecycle()
     /** „Ja“ gesagt, aber Android die Erlaubnis verweigert: Das bleibt sonst unbemerkt aus. */
     var refused by rememberSaveable { mutableStateOf(false) }
@@ -402,7 +401,6 @@ fun AutopilotWelcomeScreen(onLater: () -> Unit, account: AccountViewModel = hilt
                     Option(stringResource(label), icon, say = stringResource(R.string.intro_say_model_on)) { settings.setAutopilotModel(true) }
                 }, yes, Icons.Filled.Check, scene = { AutopilotScene(Modifier.fillMaxWidth(), small = true) },
             ),
-            yesNo(R.string.intro_ask_tag, R.string.intro_ask_tag_text, R.string.intro_say_tag_on, R.string.intro_say_tag_off, tag, { TagScene() }, change = settings::setAutopilotTag),
             yesNo(R.string.intro_ask_riders, R.string.co_riders_text, R.string.intro_say_riders_on, R.string.intro_say_riders_off, coRiders, { RidersScene() }, if (refused) stringResource(R.string.intro_riders_refused) else null) { on ->
                 refused = false
                 if (on) ask.launch(BleCoRiders.permissions().toTypedArray()) else settings.setCoRiders(false)

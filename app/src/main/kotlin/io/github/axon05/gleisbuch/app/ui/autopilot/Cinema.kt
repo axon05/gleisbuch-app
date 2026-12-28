@@ -119,6 +119,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import io.github.axon05.gleisbuch.app.autopilot.CheckInProblem
 import io.github.axon05.gleisbuch.app.autopilot.vehicle
 import io.github.axon05.gleisbuch.app.autopilot.LatLon
 import io.github.axon05.gleisbuch.app.autopilot.NetStop
@@ -196,6 +197,7 @@ internal fun Cinema(state: JourneyState, viewModel: AutopilotViewModel, cues: St
     val haptics = rememberHaptics()
     val overlay = LocalOverlayHost.current
     val failed by viewModel.checkInFailed.collectAsStateWithLifecycle()
+    val problem by viewModel.checkInProblem.collectAsStateWithLifecycle()
     val online = io.github.axon05.gleisbuch.app.ui.components.rememberOnline()
     val doubtful = rememberDoubt(viewModel::now)
     // Uhr des Autopiloten: In der Simulation rast sie, sonst tickt sie normal. Sie blättert auch die großen Momente weiter.
@@ -262,7 +264,7 @@ internal fun Cinema(state: JourneyState, viewModel: AutopilotViewModel, cues: St
                                 if (cues.corrected != null) stringResource(R.string.say_corrected, lineLabel(s.leg.trip.departure.line))
                                 else stringResource(if (s.recognized) R.string.say_recognized else R.string.say_probably, lineLabel(s.leg.trip.departure.line)), null,
                             )
-                            else -> Ride(s, now, line, cues, doubtful, s.leg.statusId == null && failed?.trip?.departure?.id == s.leg.trip.departure.id, viewModel::retryCheckIn)
+                            else -> Ride(s, now, line, cues, doubtful, (problem ?: CheckInProblem.Unknown).takeIf { s.leg.statusId == null && failed?.trip?.departure?.id == s.leg.trip.departure.id }, viewModel::retryCheckIn)
                         }
                         is JourneyState.WhichExit -> WhichExit(s, line, onExit = viewModel::exitAt, onAboard = viewModel::stillOnBoard)
                         is JourneyState.Changing -> when (shown) {
@@ -358,7 +360,7 @@ private fun Heading(leg: Leg, line: Color, cues: StageCues, failed: Boolean, you
  * Bildschirm, auf dem das Fahrzeug von Halt zu Halt fährt. Wo man aussteigt, weiß der Autopilot nicht, also behauptet er es nicht.
  */
 @Composable
-private fun Ride(s: JourneyState.OnTrain, now: Instant, line: Color, cues: StageCues, doubtful: Boolean, failed: Boolean, onRetry: () -> Unit) {
+private fun Ride(s: JourneyState.OnTrain, now: Instant, line: Color, cues: StageCues, doubtful: Boolean, failed: CheckInProblem?, onRetry: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val trip = s.leg.trip
     val view = trip.progressAt(s.progress, now)

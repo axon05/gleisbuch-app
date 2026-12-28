@@ -3,7 +3,6 @@ package io.github.axon05.gleisbuch.app.ui.auth
 import io.github.axon05.gleisbuch.app.ui.autopilot.ChipIcon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Visibility
 import io.github.axon05.gleisbuch.app.ui.components.LocalMyAvatar
 import androidx.compose.material.icons.filled.Flag
@@ -49,7 +48,6 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.togetherWith
 import io.github.axon05.gleisbuch.app.ui.autopilot.railPalette
-import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import kotlinx.coroutines.launch
@@ -416,31 +414,6 @@ internal fun AudienceScene(visibility: Int?, me: String?, modifier: Modifier = M
             if (slot < 0) { if (me != null) Face(me, 82.dp * k, line, Modifier.padding(horizontal = 4.dp * k)) else Box(Modifier.padding(horizontal = 10.dp).size(44.dp).background(line, CircleShape).padding(7.dp).background(Color.White, CircleShape)); continue }
             val on by animateFloatAsState(if (slot < count) 1f else 0f, tween(420, delayMillis = slot * 70, easing = NavMorphEasing), label = "guest")
             Face(crowdFace(slot), 56.dp * k, line, Modifier.padding(horizontal = 4.dp * k).graphicsLayer { alpha = 0.12f + 0.88f * on; scaleX = 0.8f + 0.2f * on; scaleY = scaleX })
-        }
-    }
-}
-
-/** Was andere mit dem Tag sehen: eine Fahrt im Feed, an der "Gleisbuch Autopilot" hängt. */
-@Composable
-internal fun TagScene() {
-    val step = rememberScript(3, 900, 2_600)
-    val on by animateFloatAsState(if (step >= 1) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 300f), label = "tag")
-    Showcase(Modifier.fillMaxWidth()) {
-        GleisCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LineBadge("RE 5", null, null, "regional", null)
-                    Text("Koblenz Hbf", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                Row(
-                    Modifier.graphicsLayer { alpha = on.coerceIn(0f, 1f); scaleX = 0.7f + 0.3f * on; scaleY = scaleX; transformOrigin = TransformOrigin(0f, 0.5f) }
-                        .clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Icon(Icons.Filled.AutoMode, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
-                    Text("Gleisbuch Autopilot", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
         }
     }
 }

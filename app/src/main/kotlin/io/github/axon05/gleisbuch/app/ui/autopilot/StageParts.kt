@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.axon05.gleisbuch.app.R
+import io.github.axon05.gleisbuch.app.autopilot.CheckInProblem
 import io.github.axon05.gleisbuch.app.autopilot.CandidateTrip
 import io.github.axon05.gleisbuch.app.autopilot.JourneyState
 import io.github.axon05.gleisbuch.app.autopilot.Leg
@@ -141,17 +142,30 @@ internal class StageCues(private val clock: () -> Long = SystemClock::elapsedRea
 
 /* ---------------------------------------------------------------- Text */
 
+/** Warum Träwelling den Check-in nicht genommen hat, so genau wie bekannt. */
+@Composable
+private fun reason(problem: CheckInProblem): String = when (problem) {
+    is CheckInProblem.Overlap -> if (problem.lines.isEmpty()) stringResource(R.string.say_overlap_unknown)
+        else stringResource(R.string.say_overlap, problem.lines.joinToString(", "))
+    CheckInProblem.Offline -> stringResource(R.string.say_check_in_offline)
+    CheckInProblem.Pause -> stringResource(R.string.checkin_error_rate)
+    CheckInProblem.SignedOut -> stringResource(R.string.say_check_in_signed_out)
+    is CheckInProblem.Down -> stringResource(R.string.say_check_in_down, problem.status)
+    is CheckInProblem.Refused -> stringResource(R.string.say_check_in_refused, problem.status)
+    CheckInProblem.Unknown -> stringResource(R.string.say_check_in_failed)
+}
+
 /** Der eine Satz, den der Autopilot unterwegs zu sagen hat. Hat sich nichts geändert, schweigt er. */
 private data class Line(val text: String, val tint: Color, val icon: ImageVector, val detail: String? = null, val retry: Boolean = false)
 
 @Composable
-internal fun RideLine(s: JourneyState.OnTrain, cues: StageCues, doubtful: Boolean, failed: Boolean, onRetry: () -> Unit) {
+internal fun RideLine(s: JourneyState.OnTrain, cues: StageCues, doubtful: Boolean, failed: CheckInProblem?, onRetry: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val name = s.leg.trip.departure.line
     val booked = s.leg.statusId != null
     val settled = booked && s.recognized
     val line = when {
-        failed -> Line(stringResource(R.string.say_check_in_failed), AMBER, Icons.Filled.Error, retry = true)
+        failed != null -> Line(reason(failed), AMBER, Icons.Filled.Error, retry = true)
         cues.sinceFound < 3_200 -> Line(
             cues.corrected?.let { stringResource(R.string.say_corrected, name) }
                 ?: stringResource(if (s.recognized) R.string.say_recognized else R.string.say_probably, name),

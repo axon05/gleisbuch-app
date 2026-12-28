@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** Am Bahnsteig gibt es noch Netz, unten am Umstieg nicht mehr: Was zählt, muss vorher da sein. */
@@ -52,5 +53,20 @@ class PrefetchTest {
         val trip = assertNotNull(main.trip(w.deutz.area, u45))
         assertEquals(w.deutz.id, trip.stops[trip.boardIndex].stationId)
         assertTrue(trip.boardIndex == 1)
+    }
+
+    @Test
+    fun `a trip is loaded again when the board shows a new time`() = runBlocking {
+        var loads = 0
+        val inner = object : Timetable by w.timetable {
+            override suspend fun trip(station: StationArea, departure: BoardDeparture) = w.timetable.trip(station, departure).also { loads++ }
+        }
+        val main = CachingTimetable(inner)
+        val first = main.departures(w.hbf.area, w.at(4)).first()
+        repeat(2) { main.trip(w.hbf.area, first) }
+        assertEquals(1, loads)
+        val later = first.copy(real = first.time + 30.minutes)
+        repeat(2) { main.trip(w.hbf.area, later) }
+        assertEquals(2, loads)
     }
 }

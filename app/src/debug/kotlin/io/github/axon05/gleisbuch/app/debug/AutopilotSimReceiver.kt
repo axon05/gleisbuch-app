@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.axon05.gleisbuch.app.autopilot.CheckInProblem
 import io.github.axon05.gleisbuch.app.autopilot.AutopilotController
 import io.github.axon05.gleisbuch.app.autopilot.BoardDeparture
 import io.github.axon05.gleisbuch.app.autopilot.CandidateTrip
@@ -55,6 +56,15 @@ class AutopilotSimReceiver : BroadcastReceiver() {
         controller.clock = { start + (Clock.System.now() - start) * speed }
         controller.simulated = SimulatedLocationSource(world.track(intent.getBooleanExtra("tunnel", false)), speed.toDouble())
         controller.simulatedFailures = intent.getIntExtra("fail", 0)
+        controller.simulatedProblem = when (intent.getStringExtra("why")) {
+            "overlap" -> CheckInProblem.Overlap(listOf("RE 5"))
+            "offline" -> CheckInProblem.Offline
+            "pause" -> CheckInProblem.Pause
+            "signedout" -> CheckInProblem.SignedOut
+            "refused" -> CheckInProblem.Refused(422)
+            "unknown" -> CheckInProblem.Unknown
+            else -> CheckInProblem.Down(503)
+        }
         if (intent.getBooleanExtra("arm", false)) {
             controller.simulationPinned = true
             return

@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material.icons.filled.Train
@@ -90,6 +89,7 @@ import io.github.axon05.gleisbuch.app.ui.components.NavMorphEasing
 import io.github.axon05.gleisbuch.app.ui.components.Stagger
 import io.github.axon05.gleisbuch.app.ui.components.railColor
 import io.github.axon05.gleisbuch.app.ui.components.softEdges
+import io.github.axon05.gleisbuch.app.ui.posts.LoadMoreNearEnd
 import io.github.axon05.gleisbuch.app.ui.posts.LineBadge
 import kotlin.math.cos
 import kotlin.math.sin
@@ -124,8 +124,8 @@ fun NotificationsScreen(
     val stagger = rememberStagger()
     val primary = MaterialTheme.colorScheme.primary
     val list = rememberLazyListState()
-    val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 4 } }
-    LaunchedEffect(nearEnd, state.cursor) { if (nearEnd) viewModel.more() }
+    // Gruppen statt einzelner Mitteilungen: Ihre Zahl sagt nichts über die Länge der Liste, darum zählt nur das Layout.
+    LoadMoreNearEnd(list, state.cursor, loaded = 0, ahead = 4) { viewModel.more() }
     val groups = remember(state.items) { state.items?.let { noteGroups(it, ZoneId.systemDefault()) } }
     fun person(g: Guest) = state.people[g.handle.lowercase()] ?: UserSummary(id = "trwl-${g.handle}", handle = g.handle, displayName = g.name)
     SimpleScaffold(stringResource(R.string.notifications_title), onBack) { padding ->

@@ -154,6 +154,32 @@ class ExitAndProgressTest {
     }
 
     @Test
+    fun `coming up far away ends the check at the stop before the tunnel`() {
+        val watch = ExitWatch(onRoad = false)
+        val stand = track(stops[0].at, w.at(10), stops[2].at to 80.seconds, stops[2].at to 20.seconds)
+        stand.forEach { watch.onFix(trip, it) }
+        assertNotNull(watch.check)
+        val up = Fix(north(stops[4].at, 60.0), stand.last().time + 5.minutes, 10f, 1.3f)
+        assertTrue(watch.onFix(trip, up)?.stop?.stationId != stops[2].id)
+    }
+
+    @Test
+    fun `steps that arrive late still count for the walk before them`() {
+        fun chance(proof: (Int, Int) -> Boolean): Double {
+            val watch = ExitWatch(onRoad = true)
+            val stand = track(stops[0].at, w.at(10), stops[2].at to 80.seconds)
+            stand.forEach { watch.onFix(trip, it, afoot = false) }
+            val walk = track(stops[2].at, stand.last().time, north(stops[2].at, 18.0) to 15.seconds).drop(1)
+            walk.forEachIndexed { i, f -> watch.onFix(trip, f, afoot = proof(i, walk.lastIndex)) }
+            return watch.check!!.probability
+        }
+        val never = chance { _, _ -> false }
+        val late = chance { i, last -> i == last }
+        val always = chance { _, _ -> true }
+        assertTrue(late > never && always - late < 0.05, "never $never, late $late, always $always")
+    }
+
+    @Test
     fun `riding on right after the exit opens the ride again`() {
         // Der Bus kriecht 70 s im Gehtempo durch die Baustelle: Das sieht aus wie Gehen. Danach fährt er weiter.
         val creep = north(stops[2].at, 85.0)

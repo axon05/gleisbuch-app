@@ -17,7 +17,7 @@ class TestWorld {
     /** Halt einer Testfahrt: [arr]/[dep] in Minuten ab 10:00, [delay] Echtzeit-Verspätung in Minuten. */
     data class Call(val station: Station, val arr: Int?, val dep: Int?, val delay: Int = 0, val platform: String? = null, val cancelled: Boolean = false)
 
-    data class Run(val id: String, val line: String, val calls: List<Call>)
+    data class Run(val id: String, val line: String, val calls: List<Call>, val product: String? = null)
 
     val t0: Instant = Instant.parse("2026-12-22T10:00:00Z")
     fun at(min: Int, sec: Int = 0): Instant = t0 + min.minutes + sec.seconds
@@ -48,7 +48,7 @@ class TestWorld {
             val c = run.calls[i]
             val planned = at(c.dep ?: return@mapNotNull null)
             if ((planned - around).absoluteValue > 20.minutes) return@mapNotNull null
-            BoardDeparture(run.id, run.line, planned, planned + c.delay.minutes, c.platform, c.cancelled, run.calls[i + 1].station.at)
+            BoardDeparture(run.id, run.line, planned, planned + c.delay.minutes, c.platform, c.cancelled, run.calls[i + 1].station.at, run.product)
         }
 
         override suspend fun platforms(station: StationArea) = platforms[station.id].orEmpty()

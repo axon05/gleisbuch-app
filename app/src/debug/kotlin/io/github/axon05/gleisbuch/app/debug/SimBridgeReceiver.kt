@@ -46,6 +46,7 @@ import kotlin.time.Duration.Companion.seconds
  *   am broadcast … --es cmd note --es text '…'                     (Notiz vom PC ins Protokoll)
  *   am broadcast … --es cmd tick --es t 2026-12-23T05:31:10Z     (nur Zeittakt, z. B. im Tunnel)
  *   am broadcast … --es cmd clock --es t 2026-12-23T05:24:00Z --es speed 10   (Simulationszeit und Zeitraffer)
+ *   am broadcast … --es cmd sense --es v S@2026-12-23T05:31:10Z,T@…   (Rüttelfenster und Schritte aus einem Protokoll)
  *   am broadcast … --es cmd pick --es id <tripId>       (Antwort "welcher Zug")
  *   am broadcast … --es cmd whereto --es station <id>   (Antwort "bis wohin")
  *   am broadcast … --es cmd exit --es station <id>      (Antwort "ausgestiegen")
@@ -54,7 +55,7 @@ import kotlin.time.Duration.Companion.seconds
  *   am broadcast … --es cmd dump --es station <id>      (Netz an einem Halt, für Umstiege)
  *   am broadcast … --es cmd dump --es station <id> --es time 2026-12-23T05:40:00Z   (Abfahrten ab dann)
  *
- * Voraussetzung, einmal: adb shell appops set app.gleisbuch android:mock_location allow
+ * Voraussetzung, einmal: adb shell appops set app.gleisbuch.debug android:mock_location allow
  */
 @AndroidEntryPoint
 class SimBridgeReceiver : BroadcastReceiver() {
@@ -66,7 +67,7 @@ class SimBridgeReceiver : BroadcastReceiver() {
         fun str(k: String) = intent.getStringExtra(k)
         fun num(k: String) = str(k)?.toDoubleOrNull()
         val now = controller.now()
-        if (cmd != "gps" && cmd != "tick" && cmd != "note" && cmd != "motion") Trace.event("sim.cmd", "cmd" to cmd, "extras" to intent.extras?.keySet()?.associateWith { str(it) })
+        if (cmd != "gps" && cmd != "tick" && cmd != "note" && cmd != "motion" && cmd != "sense") Trace.event("sim.cmd", "cmd" to cmd, "extras" to intent.extras?.keySet()?.associateWith { str(it) })
         when (cmd) {
             "start" -> {
                 shown = kotlin.time.Instant.DISTANT_PAST // Neuer Lauf: Uhr frei, die erste Ortung setzt sie.
@@ -83,7 +84,7 @@ class SimBridgeReceiver : BroadcastReceiver() {
                 controller.simulationPinned = true
                 controller.dryRun = true
                 // Fahrplan vom PC (Transitous) statt Träwelling, wenn der Simulator einen anbietet.
-                controller.simulatedTimetable = str("timetable")?.let { SimHttpTimetable(it) }
+                controller.simulatedTimetable = str("timetable")?.let { SimHttpTimetable(it) { controller.clock() } }
                 // Nachgebautes Bordportal des PCs: antwortet nur, solange die Simulation in einem ICE oder IC sitzt.
                 str("timetable")?.let { controller.portal.base = "$it/portal" }
                 controller.start(emptySet(), str("destination")?.toLongOrNull(), str("destinationName"))
@@ -94,7 +95,7 @@ class SimBridgeReceiver : BroadcastReceiver() {
                 mock(context, enable = true)
                 controller.simulationPinned = true
                 controller.dryRun = true
-                str("timetable")?.let { controller.simulatedTimetable = SimHttpTimetable(it); controller.portal.base = "$it/portal" }
+                str("timetable")?.let { controller.simulatedTimetable = SimHttpTimetable(it) { controller.clock() }; controller.portal.base = "$it/portal" }
             }
             "gps" -> {
                 val lat = num("lat") ?: return
@@ -133,6 +134,22 @@ class SimBridgeReceiver : BroadcastReceiver() {
                 }
                 Trace.event("sim.motion", "t" to t0.toString(), "n" to values.size, "sent" to sent,
                     "still" to values.count { it < 0.12 }, "subscribers" to controller.simulatedMotion.subscriptionCount.value)
+            }
+            // Aus einem Protokoll: fertige Rüttelfenster und Schritte mit ihren Zeiten, z. B. "S@…Z,R@…Z,W@…Z,T@…Z" (T = Schritte).
+            "sense" -> str("v")?.split(",")?.forEach { one ->
+                // Mitfahrer: "P@Zeit|Fahrt|Sicherheit", als hätte ein Handy nebenan das gefunkt.
+                val parts = one.substringAfter('@').split('|')
+                val t = runCatching { kotlin.time.Instant.parse(parts[0]) }.getOrNull() ?: return@forEach
+                when (one.first()) {
+                    'S' -> controller.send(AutopilotInput.Shaking(t, io.github.axon05.gleisbuch.app.autopilot.Shake.Still))
+                    'R' -> controller.send(AutopilotInput.Shaking(t, io.github.axon05.gleisbuch.app.autopilot.Shake.Rolling))
+                    'W' -> controller.send(AutopilotInput.Shaking(t, io.github.axon05.gleisbuch.app.autopilot.Shake.Walking))
+                    'T' -> controller.send(AutopilotInput.Steps(t))
+                    'P' -> {
+                        val tag = io.github.axon05.gleisbuch.app.autopilot.RideModel.run { tripTag(parts[1], bucket(t)) }
+                        controller.send(AutopilotInput.PeerSays(t, tag, parts[2].toDouble()))
+                    }
+                }
             }
             // Notiz vom PC ins Protokoll, z. B. "Bielefeld Hbf: 34 stops to go to Berlin Hbf".
             "note" -> Trace.event("sim.note", "text" to str("text"))
