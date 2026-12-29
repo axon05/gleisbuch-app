@@ -1,5 +1,6 @@
 package io.github.axon05.gleisbuch.app.autopilot
 
+import io.github.axon05.gleisbuch.app.BuildConfig
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -124,17 +125,19 @@ class AutopilotController @Inject constructor(
      */
     var dryRun: Boolean
         get() = simulationFlow.value
-        set(value) {
+        set(wanted) {
+            // Die Testversion läuft neben der richtigen App mit und darf nie buchen, sonst stünde jede Fahrt doppelt da.
+            val value = wanted || BuildConfig.TRIAL
             // Erst die Sperre, dann das Banner: Im Simulationsmodus darf nichts an das echte Träwelling gehen.
             io.github.axon05.gleisbuch.app.data.SimulationGuard.active = value
             SimDebugFeed.clock = { clock() }
             SimDebugFeed.speed = { timeScale }
-            SimDebugFeed.active = value
+            SimDebugFeed.active = value && !BuildConfig.TRIAL
             AutopilotHistory.clock = { clock() }
             simulationFlow.value = value
         }
 
-    private val simulationFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val simulationFlow = kotlinx.coroutines.flow.MutableStateFlow(BuildConfig.TRIAL)
 
     /** Läuft ein Testlauf (Simulator oder Trockenlauf)? Dann zeigt die App unten das rote Banner. */
     val simulation: kotlinx.coroutines.flow.StateFlow<Boolean> = simulationFlow
@@ -410,14 +413,14 @@ class AutopilotController @Inject constructor(
 
         val ticks: Flow<AutopilotInput> = flow {
             while (true) {
-                // Im Zeitraffer öfter ticken, damit 15 Sekunden Fahrplanzeit 15 Sekunden bleiben und nicht fünf Minuten.
-                delay((15_000 / timeScale).toLong().coerceAtLeast(250))
+                // Im Zeitraffer öfter ticken, damit 10 Sekunden Fahrplanzeit 10 Sekunden bleiben und nicht fünf Minuten.
+                delay((10_000 / timeScale).toLong().coerceAtLeast(250))
                 emit(AutopilotInput.Tick(now()))
             }
         }
         // Halte zählen ohne GPS: echter Sensor, in der Simulation die Bewegung vom PC.
         val counter = StopCounter()
-        val motion = if (dryRun) simulatedMotion else SensorMotionSource(context) { now() }.samples()
+        val motion = if (dryRun && !BuildConfig.TRIAL) simulatedMotion else SensorMotionSource(context) { now() }.samples()
         val steps = StepSense()
         val shakes = ShakeWindows()
         val sensorStops: Flow<AutopilotInput> = motion.transform { sample ->
@@ -447,7 +450,7 @@ class AutopilotController @Inject constructor(
             }
         }
         // Mitfahrer per Bluetooth (Teil B): nur eingeschaltet und mit Rechten. Auch im Trockenlauf, für den Test mit zwei Handys.
-        val ble = BleCoRiders(context) { now() }.takeIf { settings.coRiders.first() && it.available() }
+        val ble = BleCoRiders(context) { now() }.takeIf { !BuildConfig.TRIAL && settings.coRiders.first() && it.available() }
         Trace.event("ble.mode", "on" to (ble != null))
         val coRiders = CoRiders()
         val peerInputs: Flow<AutopilotInput> = ble?.adverts()?.mapNotNull { ad ->
@@ -484,7 +487,7 @@ class AutopilotController @Inject constructor(
         _state.value = if (state is JourneyState.Finished) null else state
         if (state is JourneyState.Finished) {
             _lastJourney.value = state
-            lastWasDry = dryRun
+            lastWasDry = pretend
             _checkInFailed.value = null
             _events.tryEmit(AutopilotEvent.Finished(state.legs, state.reason))
         }
@@ -500,6 +503,9 @@ class AutopilotController @Inject constructor(
     /** Im Trockenlauf die Gegenstelle: Status-IDs und Punkte wie bei Träwelling, nur ohne Träwelling. */
     private val pseudo = PseudoTraewelling()
 
+    /** Die Testversion geht denselben Weg wie echte Check-ins; ihr Träwelling steht auf dem Handy (SimulationGuard.local). */
+    private val pretend get() = dryRun && !BuildConfig.TRIAL
+
     private fun perform(effect: AutopilotEffect, scope: CoroutineScope, remind: (Boolean) -> Unit) {
         when (effect) {
             is AutopilotEffect.CheckIn -> {
@@ -512,7 +518,7 @@ class AutopilotController @Inject constructor(
                 } }
             }
             is AutopilotEffect.SetDestination -> scope.launch(start = CoroutineStart.UNDISPATCHED) { serial.withLock {
-                if (dryRun || effect.statusId < 0 || _state.value == null && lastWasDry) {
+                if (pretend || effect.statusId < 0 || _state.value == null && lastWasDry) {
                     val r = pseudo.updateDestination(effect.statusId, effect.stop, now())
                     if (r != null) _points.value += effect.statusId to r.points
                     Trace.event("net.setDestination", "pseudo" to true, "ok" to (r != null), "status" to effect.statusId,
@@ -555,7 +561,7 @@ class AutopilotController @Inject constructor(
             }
             is AutopilotEffect.Remind -> remind(effect.final)
             is AutopilotEffect.DeleteStatus -> scope.launch(start = CoroutineStart.UNDISPATCHED) { serial.withLock {
-                if (dryRun || effect.statusId < 0) {
+                if (pretend || effect.statusId < 0) {
                     Trace.event("net.deleteStatus", "pseudo" to true, "ok" to pseudo.delete(effect.statusId), "status" to effect.statusId)
                     return@withLock
                 }
@@ -582,7 +588,7 @@ class AutopilotController @Inject constructor(
     private suspend fun checkInNow(effect: AutopilotEffect.CheckIn) {
                 val trip = effect.trip
                 _checkInFailed.value = null
-                if (dryRun) {
+                if (pretend) {
                     if (simulatedFailures > 0) {
                         simulatedFailures--
                         Trace.event("net.checkIn", "pseudo" to true, "ok" to false)

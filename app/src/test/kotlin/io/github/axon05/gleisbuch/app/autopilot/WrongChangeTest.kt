@@ -20,7 +20,7 @@ class WrongChangeTest {
 
     private class Result(val pilot: Autopilot, val effects: List<AutopilotEffect>, val afterWrong: List<AutopilotEffect>, val stateAfterWrong: JourneyState?, val changed: JourneyState.OnTrain?)
 
-    private fun drive(params: ModelParams = ModelParams(sameWayShare = 1.0), before: suspend (Autopilot, Fix) -> Unit = { _, _ -> }): Result = runBlocking {
+    private fun drive(params: ModelParams = ModelParams(sameWayShare = 1.0, keepFitting = false), before: suspend (Autopilot, Fix) -> Unit = { _, _ -> }): Result = runBlocking {
         val w = world()
         // Von selbst macht das Modell diesen Fehler nicht mehr (siehe unten). Die Reparatur braucht ihn aber.
         val pilot = Autopilot(w.timetable, w.t0, modelDecides = true, params = params)

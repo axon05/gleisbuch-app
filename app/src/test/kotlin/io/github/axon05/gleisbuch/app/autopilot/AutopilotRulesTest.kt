@@ -38,8 +38,9 @@ class AutopilotRulesTest {
         assertEquals(Sampling.PRECISE, plan(near = true))
         assertEquals(Sampling.PRECISE, plan(edge = true))
         assertEquals(Sampling.NORMAL, plan(sep = true))
-        assertEquals(Sampling.SAVING, plan())
-        assertEquals(Sampling.RESTING, plan(motion = Motion.Still))
+        // Auch zwischen den Halten dicht genug, um die Fahrt dauernd nachzurechnen.
+        assertEquals(Sampling.NORMAL, plan())
+        assertEquals(Sampling.SAVING, plan(motion = Motion.Still))
         assertFalse(Sampling.SAVING.highAccuracy)
     }
 

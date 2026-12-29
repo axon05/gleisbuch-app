@@ -53,7 +53,7 @@ sealed interface Chip {
 /** Ab diesem Anteil nennt die Pille einen Favoriten beim Namen. */
 const val FAVOURITE = 0.6
 
-fun JourneyState.chip(now: Instant): Chip = when (this) {
+fun JourneyState.chip(now: Instant): Chip = if (missed != null) Chip.Question else when (this) {
     is JourneyState.Waiting -> prospects.filter { it.ruledOut == null }.maxByOrNull { it.confidence }
         ?.takeIf { it.confidence >= FAVOURITE }?.let { Chip.Maybe(lineLabel(it.trip.departure.line)) }
         ?: if (prospects.isEmpty()) Chip.Ready else Chip.Finding
@@ -239,7 +239,7 @@ fun JourneyState?.badge(now: Instant): AutopilotBadge = when (this) {
     null, is JourneyState.Finished -> AutopilotBadge.Idle
     is JourneyState.WhichExit -> AutopilotBadge.Asking
     is JourneyState.WhichTrain -> if (quiet) AutopilotBadge.Listening else AutopilotBadge.Asking
-    is JourneyState.Waiting, is JourneyState.Changing -> AutopilotBadge.Listening
+    is JourneyState.Waiting, is JourneyState.Changing -> if (missed != null) AutopilotBadge.Asking else AutopilotBadge.Listening
     is JourneyState.OnTrain -> if (exitCheck?.visible == true) AutopilotBadge.Asking else leg.liveRide().let { ride ->
         // Bis zum nächsten Halt: Wo man aussteigt, weiß der Autopilot unterwegs meistens nicht.
         val view = leg.trip.progressAt(progress, now)

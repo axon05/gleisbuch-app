@@ -157,7 +157,7 @@ private enum class Mood { Idle, Listening, Asking, Riding, Done }
 
 private fun moodOf(state: JourneyState?, last: JourneyState.Finished?): Mood = when (state) {
     null -> if (last != null) Mood.Done else Mood.Idle
-    is JourneyState.Waiting, is JourneyState.Changing -> Mood.Listening
+    is JourneyState.Waiting, is JourneyState.Changing -> if (state.missed != null) Mood.Asking else Mood.Listening
     // Das Modell sammelt noch: kein Fragen, sondern Hinhören.
     is JourneyState.WhichTrain -> if (state.quiet) Mood.Listening else Mood.Asking
     is JourneyState.WhichExit -> Mood.Asking

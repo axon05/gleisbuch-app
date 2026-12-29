@@ -135,11 +135,15 @@ sealed interface AutopilotEffect {
 sealed interface JourneyState {
     val legs: List<Leg>
 
+    /** Leise Frage nach einer Fahrt, die schon vorbei ist. Sie hält nichts auf: Die nächste Fahrt wird trotzdem erkannt. */
+    val missed: MissedRide? get() = null
+
     data class Waiting(
         override val legs: List<Leg>,
         val station: StationArea?,
         /** Das Rennen vor der Abfahrt: was man wohl nehmen will (nur Anzeige). */
         val prospects: List<Followed> = emptyList(),
+        override val missed: MissedRide? = null,
     ) : JourneyState
 
     data class WhichTrain(
@@ -185,9 +189,19 @@ sealed interface JourneyState {
     }
 
     /** Ausgestiegen, aber das Ziel ist noch nicht erreicht: wartet auf den nächsten Zug. */
-    data class Changing(override val legs: List<Leg>, val station: StationArea, val prospects: List<Followed> = emptyList()) : JourneyState
+    data class Changing(
+        override val legs: List<Leg>, val station: StationArea, val prospects: List<Followed> = emptyList(), override val missed: MissedRide? = null,
+    ) : JourneyState
 
     data class Finished(override val legs: List<Leg>, val reason: FinishReason) : JourneyState
+}
+
+/**
+ * Mit der U-Bahn gefahren, aber zwei Linien passen gleich gut (derselbe Tunnel, dieselbe Minute). Das weiß nur der
+ * Fahrgast. [options]: die möglichen Fahrten samt Ausstieg, die wahrscheinlichste zuerst.
+ */
+data class MissedRide(val options: List<Option>, val askedAt: Instant) {
+    data class Option(val trip: CandidateTrip, val exit: TripStop, val confidence: Double)
 }
 
 enum class FinishReason { Rider, MaxDuration, NoMovement }
@@ -277,6 +291,8 @@ class Autopilot(
 
     /** Gute Ortungen in Folge neben der Strecke des eingecheckten Zugs: ab drei ist es der falsche. */
     private var offTrack = 0
+    /** Wie oft derselbe Check-in schon weit neben der Strecke ohne Ersatzfahrt lag. */
+    private var farOff: Pair<String, Int> = "" to 0
 
     /** Abschnitt, der gerade korrigiert wird (falscher Zug): Sein Check-in wird beim richtigen Einsteigen gelöscht. */
     private var correcting: Leg? = null
@@ -315,14 +331,718 @@ class Autopilot(
         if (input !is AutopilotInput.Position && input !is AutopilotInput.Tick) {
             Trace.event("input", "type" to input::class.simpleName, "at" to input.time.toString(), "detail" to input.toString())
         }
+        if (noRealSteps(input)) {
+            // Gespürt hat das Handy trotzdem etwas, nur eben keine Schritte.
+            feltAt = input.time
+            if (feltFrom == null) feltFrom = input.time
+            return emptyList()
+        }
         val effects = dispatch(input).toMutableList()
         model.observe(input)
-        if (modelDecides) effects += decide(input.time)
+        if (modelDecides) {
+            effects += decide(input.time)
+            effects += followExit(input.time)
+            effects += lookBack(input.time)
+        }
         showProspects()
         // Das Rennen am Bahnsteig ändert den Zustand mit jeder Ortung; ins Protokoll kommt nur, was sich wirklich ändert.
         if (state.trace() != before.trace()) Trace.event("state", "at" to input.time.toString(), "value" to state.trace())
         effects.forEach { Trace.event("effect", "at" to input.time.toString(), "value" to it.trace()) }
         return effects
+    }
+
+    /**
+     * Was das Modell glaubt, doppelte Einträge zusammengezählt: Steht dieselbe Fahrt zweimal in der Tafel, teilt sich die
+     * Sicherheit sonst auf beide, und keine ist je sicher genug. Gemeint ist die eingecheckte, sonst die wahrscheinlichste.
+     */
+    private fun belief(): ModelBelief {
+        val b = model.belief()
+        val p = HashMap<String, Pair<CandidateTrip, Double>>()
+        for ((l, w) in b.current + b.finished) if (w > 0.01) p.merge(l.trip.departure.id, l.trip to w) { x, y -> x.first to x.second + y.second }
+        val own = (state as? JourneyState.OnTrain)?.leg?.trip?.departure?.id ?: (state as? JourneyState.WhichExit)?.leg?.trip?.departure?.id
+        val mine = state.legs.map { it.trip.departure.id }.toSet() + setOfNotNull(own)
+        val lead = HashMap<String, CandidateTrip>()
+        val order = p.values.sortedWith(compareByDescending<Pair<CandidateTrip, Double>> { it.first.departure.id in mine }.thenByDescending { it.second }).map { it.first }
+        for ((i, t) in order.withIndex()) if (t.departure.id !in lead && t.departure.id !in rejected)
+            for (u in order.drop(i + 1)) if (u.departure.id !in lead && sameRun(t, u)) lead[u.departure.id] = t
+        if (lead.isEmpty()) return b
+        fun same(l: ModelLeg): ModelLeg {
+            val t = lead[l.trip.departure.id] ?: return l
+            val board = t.stops.indexOfFirst { samePlace(it, l.board) }.takeIf { it >= 0 } ?: return l
+            val exit = l.exitStop?.let { e -> t.stops.indexOfFirst { samePlace(it, e) }.takeIf { it > board } ?: return l }
+            return l.copy(trip = t.copy(boardIndex = board), exit = exit)
+        }
+        fun join(xs: List<Pair<ModelLeg, Double>>) = xs.map { (l, w) -> same(l) to w }.groupBy { (l, _) -> l.key + ">" + l.exitStop?.stationId }
+            .map { (_, v) -> v.maxBy { it.second }.first to v.sumOf { it.second } }.sortedByDescending { it.second }
+        val paths = b.paths.map { (ls, w) -> ls.map(::same) to w }.groupBy { (ls, _) -> ls.joinToString("|") { it.trip.departure.id + ">" + it.exitStop?.stationId } }
+            .map { (_, v) -> v.first().first to v.sumOf { it.second } }.sortedByDescending { it.second }
+        return ModelBelief(b.riding, join(b.current), join(b.finished), paths)
+    }
+
+    /** Lädt für den Blick zurück nach, wenn man gefahren ist und gerade irgendwo ankommt, siehe [RideModel.loadPassing]. */
+    private suspend fun fetchPassing(since: Instant, now: Instant) {
+        val path = pathTrail.filter { it.time >= since }
+        val fix = path.lastOrNull()?.takeIf { now - it.time <= 20.seconds } ?: return
+        if (state.legs.isEmpty()) path.firstOrNull { (it.speedMs ?: 0f) > 8f && it.time - path.first().time <= 90.seconds }?.let { model.seekRail(it) }
+        model.loadFerries(fix)
+        if (Geo.distanceM(path.first().at, fix.at) >= 250 && (fix.speedMs ?: 0f) <= 2.5f) model.loadEnding(fix, ferries = true)
+        if ((fix.speedMs ?: 0f) > 4f) return
+        val before = path.zipWithNext().lastOrNull { (a, b) -> b.time - a.time >= 1.minutes }?.first
+        val felt = model.feltSince(maxOf(since, now - 5.minutes)).count { it.second == Shake.Rolling }
+        val rode = path.any { now - it.time <= 5.minutes && (it.speedMs ?: 0f) > 5f } || (felt >= 5 && (before != null || path.first().time - since >= 1.minutes)) ||
+            before != null && Geo.distanceM(before.at, fix.at) >= 600
+        if (rode) model.loadPassing(fix, before)
+    }
+
+    private var lookedAt: Instant? = null
+    /** Zuletzt umgebucht: Danach erst einmal zusehen, statt zwischen zwei Zügen hin und her zu springen. */
+    private var swappedAt: Instant? = null
+    /** Was der letzte Blick zurück ergab, und wie oft hintereinander schon. */
+    private var seen: Pair<String, Int> = "" to 0
+
+    /** Alle Erklärungen des letzten Blicks zurück, die beste zuerst, und seit wann. */
+    private var looked: Pair<List<LookBack.Match>, Instant>? = null
+
+    /**
+     * Der Weg passt gerade besser zu einer anderen Fahrt als zu dieser. Dann bucht das Modell nicht, sondern wartet:
+     * Entweder ziehen beide nach, oder der Blick zurück trägt die andere selbst ein. Widersprechen darf er nur, wenn eine
+     * andere Fahrt klar vorn liegt: Schwankt er selbst zwischen beiden, entscheidet das Modell.
+     */
+    private fun gainsaid(trip: CandidateTrip, now: Instant): Boolean = looked?.let { (all, at) ->
+        val best = all.first()
+        if (now - at > 1.minutes || best.trip.departure.id == trip.departure.id || sameRun(best.trip, trip) || best.fit > 0.6) return@let false
+        val bestP = all.sumOf { if (it.trip.departure.id == best.trip.departure.id || sameRun(it.trip, best.trip)) it.p else 0.0 }
+        val ownP = all.sumOf { if (it.trip.departure.id == trip.departure.id || sameRun(it.trip, trip)) it.p else 0.0 }
+        ownP < GAINSAID || (bestP >= GAINSAID_TOP && bestP >= GAINSAID_RATIO * ownP)
+    } == true
+
+    /**
+     * Alle [LOOK_EVERY] der Blick zurück, siehe [LookBack]. Handelt nur, wenn das Modell noch nichts eingecheckt hat und
+     * derselbe Befund mehrmals hintereinander klar vorn liegt.
+     */
+    private suspend fun lookBack(now: Instant): List<AutopilotEffect> {
+        val s = state
+        if (s is JourneyState.Finished || lookedAt?.let { now - it < LOOK_EVERY } == true) return emptyList()
+        lookedAt = now
+        ((s as? JourneyState.OnTrain)?.leg ?: (s as? JourneyState.WhichExit)?.leg)?.let { return lookAgain(s.legs, it, now) }
+        val last = s.legs.lastOrNull()
+        val since = last?.let { arrivedAt(it) } ?: started
+        val known = s.legs.map { it.trip.departure.id }.toSet()
+        fetchPassing(since, now)
+        val asked = model.loaded().filter { it.departure.id !in rejected && it.departure.id !in known }
+        val all = LookBack.explain(asked, pathTrail, since, now, realSteps(now), model.feltSince(since), seen.first)
+        weigh(asked, all, since, now)
+        val top = all.firstOrNull() ?: return emptyList<AutopilotEffect>().also {
+            seen = "" to 0
+            looked = null
+            Trace.event("lookback", "none" to true, "trips" to model.loaded().size, "fixes" to fixTrail.count { it.time >= since }, "fast" to fixTrail.count { it.time >= since && (it.speedMs ?: 0f) > 4 })
+        }
+        looked = all to now
+        // Welche Fahrt es war, ist oft klar, bevor feststeht, ob man schon ausgestiegen ist.
+        // Steht dieselbe Fahrt doppelt in der Tafel, teilt sich die Sicherheit auf beide. Gemeint ist eine.
+        val same = all.filter { it.trip.departure.id == top.trip.departure.id || sameRun(it.trip, top.trip) }
+        val p = same.sumOf { it.p }
+        // Entweder fast sicher, oder der Weg passt genau und niemand sonst kommt auch nur in die Nähe.
+        val second = (all - same.toSet()).groupBy { it.trip.departure.id }.maxOfOrNull { (_, v) -> v.sumOf { it.p } } ?: 0.0
+        // Wieder draußen, und es kommt nichts mehr dazu: Dann reicht der klare Vorsprung einer Bahn.
+        // Kommt nach einer U-Bahn-Fahrt noch eine zweite Bahn infrage, wird nicht geraten, sondern gefragt (geraten wäre jede dritte falsch): siehe [askMissed].
+        val tube = top.exit != null && second >= MISSED_EACH && all.any { it.p >= MISSED_EACH && it.trip.departure.product == "subway" }
+        val clear = p >= LOOK_SURE || !tube && (p >= 0.65 && p >= 6 * second && top.fit <= 0.2 || p >= 0.85 && p >= 6 * second && top.fit <= 0.4 && top.exit != null && !top.trip.departure.onRoad)
+        openView = Triple(now, all.groupBy { it.trip.departure.id }.mapValues { (_, v) -> v.sumOf { it.p } }, p)
+        seen = top.trip.departure.id.let { id -> id to if (!clear) 0 else if (seen.first == id) seen.second + 1 else 1 }
+        Trace.event("lookback", "line" to top.trip.departure.line, "exit" to top.exit?.name, "p" to p, "exitP" to top.p, "fit" to top.fit,
+            "late" to top.late.inWholeSeconds, "held" to seen.second, "of" to all.size, "strange" to model.strangers(), "model" to belief().let { b -> (b.current + b.finished).filter { it.first.trip.departure.id == top.trip.departure.id }.sumOf { it.second } },
+            "next" to all.filter { it.trip.departure.id != top.trip.departure.id }.distinctBy { it.trip.departure.id }.take(3).map { "${it.trip.departure.line}@${it.trip.stops[it.trip.boardIndex].name}>${it.exit?.name} ${"%.2f".format(it.p)} fit ${"%.2f".format(it.fit)} late ${it.late.inWholeSeconds}" })
+        askMissed(all, now)
+        // War der letzte Ausstieg voreilig, erklärt die alte Fahrt den Weg weiterhin. Dann zurück in sie, statt eine neue zu erfinden.
+        if (last != null && last.trip.departure.id !in rejected && userLeft != last.trip.departure.id && last.exit?.stationId != last.trip.last.stationId) {
+            // Wer dort wirklich ging (oder ohne Sensoren sauber am Umsteigehalt in eine passende Fahrt wechselte), ist umgestiegen.
+            val walked = walks.any { it.first >= since - 1.minutes && it.first <= since + 4.minutes }
+            val atTransfer = last.exit?.at?.let { a -> top.trip.stops[top.trip.boardIndex].at?.let { b -> Geo.distanceM(a, b) <= 400 } } == true
+            val changed = p >= 0.5 && top.fit <= 0.4 && (
+                (walked && top.late <= LOOK_LATEST) ||
+                (!walked && feltAt?.let { now - it <= 3.minutes } != true && atTransfer && p >= 0.8 && top.late <= 5.minutes)
+            )
+            val from = s.legs.dropLast(1).lastOrNull()?.let { arrivedAt(it) } ?: started
+            val before = s.legs.dropLast(1).map { it.trip.departure.id }.toSet()
+            val whole = LookBack.explain(model.loaded().filter { it.departure.id !in rejected && it.departure.id !in before && it.departure.id != last.trip.departure.id } + last.trip, pathTrail, from, now, realSteps(now), model.feltSince(from), last.trip.departure.id)
+            val still = whole.filter { it.trip.departure.id == last.trip.departure.id && it.exit?.stationId != last.exit?.stationId }.sumOf { it.p }
+            stillIn = if (still >= LOOK_SURE) stillIn + 1 else 0
+            if (!changed && stillIn >= LOOK_TIMES && fixTrail.last().let { (it.speedMs ?: 0f) > 4f }) {
+                Trace.event("lookback.resume", "line" to last.trip.departure.line, "p" to still)
+                stillIn = 0
+                return resumeLast(s.legs, last.trip)
+            }
+            if (!changed && still >= 0.2) return emptyList()
+        }
+        // Das Modell darf zweifeln, aber nicht ganz widersprechen: Ein Auto neben den Gleisen passt sonst auch zum ICE.
+        // Es sei denn, weit und breit fährt nichts anderes, und Weg und Uhr passen über Minuten hinweg genau.
+        // Angekommen, und eine Bahn (oder Fähre) erklärt den Weg vom Einstieg bis hierher: Dann darf er unterwegs von der
+        // Luftlinie abweichen, denn wo die Gleise liegen, weiß die App nicht. Anfang, Ende und beide Uhrzeiten passen ja.
+        val arrived = top.exit?.arrival?.let { now - (it + top.late) >= 90.seconds } == true && top.fit <= 1.25 && top.late <= LOOK_LATEST && seen.second >= LOOK_TIMES * 2 &&
+            (!top.trip.departure.onRoad || top.trip.departure.product == "ferry")
+        val transfer = last?.exit?.at?.let { a -> top.trip.stops[top.trip.boardIndex].at?.let { b -> Geo.distanceM(a, b) <= 400 } } == true
+        val alone = p >= LOOK_ALONE && second <= 1 - LOOK_ALONE && top.fit <= 0.3 && top.late <= (if (top.trip.departure.onRoad && !transfer) 5.minutes else LOOK_LATEST)
+        // Linien mit Schleifen passen nie genau zur Luftlinie zwischen den Halten. Bleibt es minutenlang bei derselben Fahrt
+        // und hielt das Fahrzeug an ihren Halten, ist sie es trotzdem: Ein Auto auf derselben Straße hält dort nicht.
+        val steady = p >= LOOK_STEADY && seen.second >= LOOK_TIMES * 4 && top.fit <= 0.8 && top.late <= LOOK_LATEST && heldAtStops(top, since, now)
+        val reachedExit = top.exit?.let { out ->
+            val board = top.trip.stops[top.trip.boardIndex]
+            out.stationId != board.stationId &&
+                out.arrival?.let { now - (it + top.late) >= 1.minutes } == true &&
+                same.filter { it.exit?.stationId == out.stationId }.sumOf { it.p } >= LOOK_SURE * p &&
+                fixTrail.any { it.time >= since && (it.speedMs ?: 0f) > 4f } &&
+                lastGood?.let { f -> out.at?.let { oa -> board.at?.let { ba -> Geo.distanceM(f.at, oa) <= 100 + f.accuracyM && Geo.distanceM(f.at, oa) < Geo.distanceM(f.at, ba) } } } == true
+        } == true
+        if ((modelShare(top.trip.departure.id) < LOOK_MODEL && !(alone && seen.second >= LOOK_TIMES * 4) && !arrived && !steady) || (top.fit > 0.4 && !arrived && !steady)) return emptyList()
+        if (seen.second < (if (p >= LOOK_SURE) LOOK_TIMES else LOOK_TIMES * 2) || !(likelyLate(top.late, if (top.trip.departure.onRoad) 0.0 else p) || (alone && seen.second >= LOOK_TIMES * 4) || arrived || steady) || over(top.trip, s.legs, missedLate(top.late)) || (!arrived && !reachedExit && atBoard(top.trip, now))) return emptyList()
+        val exit = top.exit?.takeIf { out -> same.filter { it.exit?.stationId == out.stationId }.sumOf { it.p } >= LOOK_SURE * p } ?.takeIf { it.arrival?.let { a -> now - (a + top.late) >= 1.minutes } == true }
+        Trace.event("certain", "line" to top.trip.departure.line, "id" to top.trip.departure.id, "confidence" to p, "board" to top.trip.stops[top.trip.boardIndex].name,
+            "exit" to exit?.name, "by" to "look back")
+        return if (exit != null) bookRidden(s.legs, top.trip, exit, now) else board(s.legs, top.trip)
+    }
+
+    /** Stand das Fahrzeug an den Halten von [m], an denen es seit dem Einstieg vorbeikam? Mindestens an dreien und an drei von vieren. */
+    private fun heldAtStops(m: LookBack.Match, since: Instant, now: Instant): Boolean {
+        val path = pathTrail.filter { it.time >= since && it.accuracyM <= 60f && it.speedMs != null }
+        var passed = 0
+        var held = 0
+        val end = m.exit?.let { e -> m.trip.stops.indexOfLast { it.stationId == e.stationId } }?.takeIf { it > m.trip.boardIndex } ?: m.trip.stops.lastIndex
+        for (s in m.trip.stops.subList(m.trip.boardIndex + 1, end + 1)) {
+            val due = (s.arrival ?: continue) + m.late
+            if (due > now) break
+            val near = path.filter { (it.time - due).absoluteValue <= 3.minutes && Geo.distanceM(it.at, s.at ?: return false) <= 60 + it.accuracyM }
+            passed++
+            if (near.any { it.speedMs!! <= 1.5f }) held++
+        }
+        return held >= 3 && held * 4 >= passed * 3
+    }
+
+    /** Wie oft hintereinander schon mehrere vergangene Fahrten zur Wahl standen. */
+    private var unsure = 0
+    /** Bis hierhin ist die Frage beantwortet oder abgelehnt: Was früher ankam, wird nicht noch einmal gefragt. */
+    private var missedUntil: Instant? = null
+
+    /**
+     * Die U-Bahn-Fahrt ist vorbei, und mehrere Linien erklären sie gleich gut: leise fragen, statt sie wegzulassen.
+     * Erst wenn man draußen und zu Fuß ist und das eine Weile so bleibt, sonst klärt es sich noch von selbst.
+     */
+    private fun askMissed(all: List<LookBack.Match>, now: Instant) {
+        val s = state
+        if (s !is JourneyState.Waiting && s !is JourneyState.Changing && s !is JourneyState.WhichTrain) return
+        val options = mutableListOf<MissedRide.Option>()
+        for (m in all.filter { it.exit != null }.sortedByDescending { it.p }) {
+            val at = options.indexOfFirst { it.trip.departure.id == m.trip.departure.id || sameRun(it.trip, m.trip) }
+            if (at < 0) options += MissedRide.Option(m.trip, m.exit!!, m.p) else options[at] = options[at].copy(confidence = options[at].confidence + m.p)
+        }
+        val open = options.filter { it.confidence >= MISSED_EACH }.sortedByDescending { it.confidence }.take(MISSED_MOST)
+        val arrived = open.mapNotNull { o -> o.exit.arrival?.let { it + all.first { m -> m.trip.departure.id == o.trip.departure.id && m.exit != null }.late } }.maxOrNull()
+        // Dass die Fahrt vorbei ist, muss fast sicher sein. Welche es war, dürfen die gezeigten zu gut der Hälfte abdecken.
+        val fits = open.isNotEmpty() && options.sumOf { it.confidence } >= MISSED_ALL && open.sumOf { it.confidence } >= MISSED_SHOWN && open.any { it.trip.departure.product == "subway" } &&
+            all.first().fit <= 0.4 && arrived != null && now - arrived in MISSED_AFTER..MISSED_LATEST && missedUntil?.let { arrived <= it } != true &&
+            open.none { over(it.trip, s.legs) } && fixTrail.lastOrNull()?.let { (it.speedMs ?: 0f) > 4f } != true
+        unsure = if (fits) unsure + 1 else 0
+        if (!fits || unsure < LOOK_TIMES || s.missed != null) return
+        val question = MissedRide(open, now)
+        Trace.event("missed.ask", "options" to open.map { "${it.trip.departure.line}>${it.exit.name} ${"%.2f".format(it.confidence)}" })
+        state = when (s) {
+            is JourneyState.Waiting -> s.copy(missed = question)
+            is JourneyState.Changing -> s.copy(missed = question)
+            // „In welcher Bahn sitzt du?“ ist vorbei: Man sitzt in keiner mehr.
+            else -> {
+                follow = null
+                val station = (s as JourneyState.WhichTrain).station
+                if (s.legs.isEmpty()) JourneyState.Waiting(s.legs, station, missed = question) else JourneyState.Changing(s.legs, station, missed = question)
+            }
+        }
+    }
+
+    private fun forgetMissed(now: Instant) {
+        if (state.missed == null) return
+        missedUntil = now
+        when (val s = state) {
+            is JourneyState.Waiting -> state = s.copy(missed = null)
+            is JourneyState.Changing -> state = s.copy(missed = null)
+            else -> Unit
+        }
+    }
+
+    /**
+     * Schon eingecheckt: Passt der ganze Weg noch zu dieser Fahrt? Steht fest, wo sie für uns endete, wird der Ausstieg
+     * eingetragen. Erklärt eine andere Fahrt den Weg und diese gar nicht, wird umgebucht.
+     */
+    private suspend fun lookAgain(legs: List<Leg>, leg: Leg, now: Instant): List<AutopilotEffect> {
+        val own = leg.trip.departure.id
+        val since = legs.lastOrNull()?.let { arrivedAt(it) } ?: started
+        val known = legs.map { it.trip.departure.id }.toSet()
+        val trips = model.loaded().filter { it.departure.id !in rejected && it.departure.id !in known && it.departure.id != own } +
+            leg.trip + listOfNotNull(asBooked.getOrPut(own) { leg.trip }.takeIf { it != leg.trip })
+        val all = LookBack.explain(trips, pathTrail, since, now, realSteps(now), model.feltSince(since), own)
+        weigh(trips, all, since, now)
+        if (all.isEmpty()) leftEarlier(leg, 0.0, since, now)?.let { return leaveAt(it, now) }
+        val top = all.firstOrNull() ?: return emptyList<AutopilotEffect>().also {
+            seen = "" to 0
+            fixTrail.filter { it.time >= since }.let { t -> Trace.event("lookback.own", "none" to true, "fixes" to t.size, "good" to t.count { it.accuracyM <= 100 }, "fast" to t.count { (it.speedMs ?: 0f) > 4 }, "timed" to t.count { it.speedMs != null }) }
+        }
+        ownView = now to all.filter { it.trip.departure.id == own }
+        val shares = all.groupBy { it.trip.departure.id }.mapValues { (_, v) -> v.sumOf { it.p } }
+        lookShares = shares
+        ownView!!.second.firstOrNull { it.exit == null }?.let { ownLate.addLast(Triple(own, now, it.late)) }
+        while (ownLate.size > 60) ownLate.removeFirst()
+        val mine = all.filter { it.trip.departure.id == own || sameRun(it.trip, leg.trip) }.sumOf { it.p }
+        val out = all.firstOrNull { it.trip.departure.id == own }?.takeIf { m ->
+            m.exit != null && mine >= (if (onFootByFix(m.exit.arrival?.plus(m.late) ?: now)) LOOK_OUT else LOOK_SURE) && m.p >= (if (leg.trip.departure.onRoad && onFootByFix(m.exit.arrival?.plus(m.late) ?: now)) LOOK_OUT else LOOK_SURE) * mine && m.exit.arrival?.let { now - (it + m.late) >= 1.minutes } == true &&
+                // Die Fähre selbst ist so langsam wie ein Fußgänger: Unterwegs erst glauben, wenn sie längst weiter wäre.
+                (leg.trip.departure.product != "ferry" || m.exit.stationId == leg.trip.last.stationId || now - (m.exit.arrival!! + m.late) >= 4.minutes) &&
+                (m.exit.stationId == leg.trip.last.stationId || walkedAway(leg, m.exit, m.exit.arrival!! + m.late, now)) && exitWatch?.declinedAt(m.exit.stationId) != true && stayed != AutoLeft(own, m.exit.stationId) && (lastGood?.speedMs ?: 0f) <= 3f
+        }?.exit
+        val b = belief()
+        val modelOwn = b.current.filter { it.first.trip.departure.id == own || sameRun(it.first.trip, leg.trip) }.sumOf { it.second }
+        val other = top.takeIf {
+            val oid = it.trip.departure.id
+            val modelOther = b.current.filter { (l, _) -> l.trip.departure.id == oid || sameRun(l.trip, it.trip) }.sumOf { it.second }
+            oid != own && !sameRun(it.trip, leg.trip) && (shares[oid] ?: 0.0) >= LOOK_OTHER && mine <= 1 - LOOK_OTHER &&
+                (it.fit <= 0.8 || (ruledOut(own, now) && it.exit != null && it.fit <= 1.25)) &&
+                !(modelOwn >= 0.75 && modelOther < 0.05 && (it.fit > 0.35 || it.late > 2.minutes)) &&
+                // Nicht gemeldete Verspätung: Schließt der Weg die eigene Fahrt aus, darf die andere auch später dran sein.
+                (likelyLate(it.late, shares[oid] ?: 0.0) || (ruledOut(own, now) && !it.trip.departure.onRoad && it.late <= LOOK_LATEST))
+        }
+        val key = out?.let { "out ${it.stationId}" } ?: other?.let { "other ${it.trip.departure.id}" } ?: ""
+        seen = key to if (key != "" && seen.first == key) seen.second + 1 else 1
+        looked = all to now
+        all.filter { it.trip.departure.id == own }.let { o ->
+            Trace.event("lookback.own", "line" to leg.trip.departure.line, "p" to mine, "best" to o.take(3).map { "${it.exit?.name ?: "still in"} ${"%.2f".format(it.p)} late ${it.late.inWholeSeconds}" },
+                "foot" to o.firstOrNull { it.exit != null }?.let { m -> m.exit!!.arrival?.let { onFootSince(it + m.late) } }, "of" to all.size)
+        }
+        if (key != "") Trace.event("lookback", "own" to leg.trip.departure.line, "ownP" to mine, "line" to top.trip.departure.line, "exit" to top.exit?.name,
+            "p" to shares[top.trip.departure.id], "fit" to top.fit, "late" to top.late.inWholeSeconds, "held" to seen.second)
+        return when {
+            out != null && seen.second >= LOOK_TIMES -> {
+                Trace.event("exit.auto", "station" to out.name, "reason" to "look back")
+                leaveBy(out, now)
+            }
+            other != null && seen.second >= LOOK_TIMES * 2 && swappedAt?.let { now - it < SWAP_REST } != true && !over(other.trip, legs, missedLate(other.late)) && !atBoard(other.trip, now) -> {
+                Trace.event("wrongTrain", "line" to leg.trip.departure.line, "id" to own, "by" to "look back")
+                Trace.event("certain", "line" to other.trip.departure.line, "id" to other.trip.departure.id, "confidence" to shares[other.trip.departure.id],
+                    "board" to other.trip.stops[other.trip.boardIndex].name, "by" to "look back, other train", "correction" to true)
+                swappedAt = now
+                correcting = leg
+                board(legs, other.trip)
+            }
+            other == null && out == null -> leftEarlier(leg, mine, since, now)?.let { leaveAt(it, now) }.orEmpty()
+            else -> emptyList()
+        }
+    }
+
+    /** Schon vor einer Weile an [stop] ausgestiegen; was die letzten Ortungen zeigen, gehört nicht mehr zu dieser Fahrt. */
+    private fun leaveAt(stop: TripStop, now: Instant): List<AutopilotEffect> {
+        Trace.event("exit.auto", "station" to stop.name, "reason" to "look back: left there, rode on with something else")
+        lost = "" to 0
+        return onExit(AutopilotInput.ConfirmExit(now, stop.stationId), exact = true)
+    }
+
+    /**
+     * Dieselbe Linie, und an jedem gemeinsamen Halt dieselbe Minute: ein doppelter Eintrag, kein zweites Fahrzeug. Auch
+     * „IC 87“ und „IC87“, und im Fernverkehr Gattung und Nummer („RJX“ und „90“), wenn vom ersten bis zum letzten Halt alles
+     * gleich ist. S 6 und RE 5 zur selben Minute sind dagegen immer zwei Züge.
+     */
+    private fun sameRun(a: CandidateTrip, b: CandidateTrip): Boolean {
+        if (a.departure.id == b.departure.id) return false
+        if (a.departure.line.replace(" ", "") != b.departure.line.replace(" ", "")) {
+            if (a.departure.product != "national" || b.departure.product != "national" || a.stops.size != b.stops.size) return false
+            if (a.departure.line.all { it.isDigit() } == b.departure.line.all { it.isDigit() }) return false
+            if (a.stops.indices.any { !samePlace(a.stops[it], b.stops[it]) }) return false
+        }
+        // Zwei Einträge derselben Bahn kommen oft aus zwei Quellen, mit eigenen Nummern für dieselben Bahnhöfe.
+        val both = a.stops.mapNotNull { s -> (b.stops.firstOrNull { it.stationId == s.stationId } ?: b.stops.firstOrNull { !a.departure.onRoad && samePlace(it, s) })?.let { s to it } }
+        return both.size >= 2 && both.all { (s, t) -> near(s.arrivalPlanned, t.arrivalPlanned) || near(s.departurePlanned, t.departurePlanned) || near(s.arrivalPlanned ?: s.departurePlanned, t.arrivalPlanned ?: t.departurePlanned) }
+    }
+
+    private fun near(a: Instant?, b: Instant?): Boolean = a != null && b != null && (a - b).absoluteValue <= 1.minutes
+
+    private fun samePlace(a: TripStop, b: TripStop): Boolean = a.stationId == b.stationId || a.at != null && b.at != null && Geo.distanceM(a.at, b.at) <= 250
+
+    /** Wo die eingecheckte Fahrt laut Blick zurück endete, und wann das berechnet wurde. */
+    private var ownView: Pair<Instant, List<LookBack.Match>>? = null
+
+    /**
+     * Der Halt, an dem das Fahrzeug zuletzt anhielt, wenn er viel näher liegt als [stop]. Kleine Bushaltestellen haben
+     * alle dieselbe Minute im Fahrplan, da hilft die Uhr nicht, aber der Ort. null: gleicher Halt oder nicht eindeutig.
+     */
+    private fun endedAt(trip: CandidateTrip, stop: TripStop, now: Instant): TripStop? {
+        val good = fixTrail.filter { it.accuracyM <= 60f && now - it.time <= 15.minutes }
+        val rolled = good.indexOfLast { (it.speedMs ?: 0f) > 4f }
+        if (rolled < 0) return null
+        // Ein Bus rollt aus: Zwischen Fahrt und Stand liegt oft noch eine Ortung mit halbem Tempo.
+        val stood = (rolled + 1..good.lastIndex).firstOrNull { (good[it].speedMs ?: 9f) <= 3f } ?: return null
+        val still = good[stood]
+        if (still.time - good[rolled].time > 1.minutes) return null
+        // Fehlt danach ein Stück, fuhr es vielleicht noch einen Halt weiter.
+        if (now - good.last().time > 45.seconds || good.subList(rolled, good.size).zipWithNext().any { (a, b) -> b.time - a.time > 1.minutes }) return null
+        // Der Fahrplan darf nachgehen: Wer an einem Halt steht, ist dort, auch wenn die Tafel das Fahrzeug später erwartet.
+        val near = trip.stops.drop(trip.boardIndex + 1).filter { s -> s.at != null && s.arrival?.let { it <= now + LOOK_LATEST } != false }
+            .map { it to Geo.distanceM(it.at!!, still.at) }.sortedWith(compareBy({ it.second }, { (s, _) -> s.arrival?.let { (it - still.time).absoluteValue } ?: Duration.INFINITE }))
+        val (best, d) = near.firstOrNull() ?: return null
+        // Derselbe Halt steht oft zweimal in der Fahrt, einmal je Steig: Der ist kein Gegenbeweis.
+        val other = near.firstOrNull { (s, _) -> s.stationId != best.stationId && Geo.distanceM(s.at!!, best.at!!) > 120 }?.second ?: Double.MAX_VALUE
+        val named = near.filter { it.first.stationId == stop.stationId }.minOfOrNull { it.second } ?: return best.takeIf { d <= 100 && other > 2 * d + 50 }
+        // Ein paar Meter bis zum nächsten Steig rollt der Bus so langsam, dass es wie Stehen aussieht. Dann gilt der spätere.
+        val back = trip.stops.indexOf(best) < trip.stops.indexOfFirst { it.stationId == stop.stationId }
+        if (back) {
+            val gap = Geo.distanceM(best.at!!, stop.at ?: return null)
+            val there = good.drop(stood).firstOrNull { Geo.distanceM(it.at, stop.at) <= 60 }
+            // Schneller dort, als man gehen kann: also gefahren.
+            if (gap < 200 || there != null && gap / (there.time - still.time).inWholeSeconds.coerceAtLeast(1) > 2.0) return null
+        }
+        return best.takeIf { it.stationId != stop.stationId && d <= 100 && named > 2 * d + 50 }
+    }
+
+    /**
+     * Der Halt, an dem die Schritte begannen. Vor dem Halt kriecht ein Bus oft im Gehtempo, für die Ortung sieht das aus
+     * wie ein Fußgänger. Nur Schritte macht er keine: Wo das Handy zuletzt ohne einen Schritt vorankam, da saß man noch,
+     * und wo danach die Schritte anfingen, stieg man aus. null: keine Schritte, kein solches Stück oder kein Halt dort.
+     */
+    private fun steppedOffAt(trip: CandidateTrip, now: Instant): TripStop? {
+        if (!params.exitFollowsRide || feltAt?.let { now - it <= 3.minutes } != true || shaky(now)) return null
+        val good = fixTrail.filter { it.accuracyM <= 50f && now - it.time <= 15.minutes }
+        val taken = walks.map { it.first }.filter { now - it <= 15.minutes }
+        if (good.size < 6 || taken.isEmpty()) return null
+        // Rückwärts das letzte Stück ohne Schritte, das weiter ist, als eine Ortung zittert.
+        var till = taken.size - 1
+        while (till >= 0) {
+            val to = taken[till]
+            val from = taken.getOrNull(till - 1) ?: good.first().time
+            val part = good.filter { it.time >= from && it.time <= to + 3.seconds }
+            if (to - from >= 15.seconds && part.size >= 3 && to - part.last().time <= 1.minutes && part.zipWithNext().all { (a, b) -> b.time - a.time <= 1.minutes } && Geo.distanceM(part.first().at, part.last().at) >= 70 + part.first().accuracyM) {
+                // Nach dem Aussteigen muss es zu Fuß weitergehen, ohne zwischendurch wieder schnell zu fahren.
+                if (taken.size - till < 3 || taken.last() - to < 10.seconds) return null
+                if (fixTrail.any { it.time > to && it.time <= taken.last() && (it.speedMs ?: 0f) > 4f }) return null
+                // Der Halt liegt erst nach der letzten schnellen Ortung dieses Stücks, sonst greift er zum vorigen Halt zurück.
+                val tail = part.indexOfLast { (it.speedMs ?: 0f) > 4f }.let { if (it >= 0) part.drop(it + 1) else part }
+                val still = tail.filter { to - it.time <= 90.seconds && (it.speedMs ?: 9f) <= 1f }.ifEmpty { listOf(part.last()) }.last()
+                val near = trip.stops.drop(trip.boardIndex + 1).filter { s -> s.at != null && s.arrival?.let { it <= now + LOOK_LATEST } != false }
+                    .map { it to Geo.distanceM(it.at!!, still.at) }.sortedWith(compareBy({ it.second }, { (s, _) -> s.arrival?.let { (it - still.time).absoluteValue } ?: Duration.INFINITE }))
+                val (best, d) = near.firstOrNull() ?: return null
+                val other = near.firstOrNull { (s, _) -> s.stationId != best.stationId && Geo.distanceM(s.at!!, best.at!!) > 60 }?.second ?: Double.MAX_VALUE
+                return best.takeIf { d <= 70 && other > 1.5 * d + 25 }
+            }
+            // Zu wenige Ortungen für ein Urteil, aber ohne Schritte schneller voran als zu Fuß: Da fuhr man noch, und alles davor zählt nicht.
+            val left = good.lastOrNull { it.time <= from + 3.seconds }
+            val came = good.firstOrNull { it.time >= to - 3.seconds }
+            if (to - from >= 15.seconds && left != null && came != null) {
+                val gap = Geo.distanceM(left.at, came.at) - left.accuracyM
+                if (gap >= 70 && gap / (came.time - left.time).inWholeSeconds.coerceAtLeast(1) > 2.0) return null
+            }
+            till--
+        }
+        return null
+    }
+
+    /** Seit wann die eigene Fahrt den Weg nicht mehr erklärt (Zahl der Blicke zurück in Folge). */
+    private var lost: Pair<String, Int> = "" to 0
+
+    /**
+     * Die eigene Fahrt erklärt den Weg nicht mehr, aber bis zu einem ihrer Halte tat sie es genau: Dort ist man
+     * ausgestiegen und mit etwas anderem weitergefahren. Womit, sucht danach der gewöhnliche Blick zurück ab diesem Halt.
+     * Eine Umleitung sieht auch so aus. Darum muss man an dem Halt gegangen sein (ohne Sensor: lange gestanden haben),
+     * oder eine andere Fahrt erklärt den Weg ab genau dort.
+     */
+    private suspend fun leftEarlier(leg: Leg, mine: Double, since: Instant, now: Instant): TripStop? {
+        val id = leg.trip.departure.id
+        lost = id to if (mine > 0.05) 0 else if (lost.first == id) lost.second + 1 else 1
+        if (lost.second < LOOK_TIMES) return null
+        // Was hier hält, könnte die nächste Fahrt sein. Geladen wird nur, solange die eigene nicht mehr passt.
+        if (lost.second % LOOK_TIMES == 0) fetchPassing(since, now)
+        // Das rechnet viel: nach 30 s, nach 2 min, dann alle vier Minuten. Meist steht die Antwort beim ersten Mal fest.
+        if (lost.second != LOOK_TIMES && lost.second != LOOK_TIMES * 4 && lost.second % (LOOK_TIMES * 8) != 0) return null
+        val path = pathTrail.filter { it.time >= since && it.accuracyM <= 60f }
+        val here = path.lastOrNull()?.takeIf { now - it.time <= 1.minutes } ?: return null
+        val rode = path.indexOfFirst { (it.speedMs ?: 0f) > 4f }.takeIf { it >= 0 } ?: return null
+        val steps = realSteps(now)
+        val felt = model.feltSince(since)
+        val feels = feltAt?.let { now - it <= 3.minutes } == true && !shaky(now)
+        val own = listOfNotNull(leg.trip, asBooked[id]?.takeIf { it != leg.trip })
+        fun others() = model.loaded().filter { it.departure.id != id && it.departure.id !in rejected && !sameRun(it, leg.trip) }
+        var found: Pair<TripStop, Double>? = null
+        var asked = 0
+        for (stop in leg.trip.stops.drop(leg.trip.boardIndex + 1).filter { it.arrival?.let { a -> a <= now + 2.minutes } == true }.takeLast(12).asReversed()) {
+            val at = stop.at ?: continue
+            val due = stop.arrival ?: continue
+            if ( Geo.distanceM(here.at, at) < 250) continue
+            val first = (rode..path.lastIndex).firstOrNull { path[it].time >= due - 3.minutes && (path[it].speedMs ?: 9f) <= 3f && Geo.distanceM(path[it].at, at) <= 150 }
+                // Zwischen zwei Ortungen gehalten: dann die, die dem Halt am nächsten kam.
+                ?: (rode..path.lastIndex).filter { path[it].time >= due - 3.minutes && path[it].time <= due + LOOK_LATEST }.minByOrNull { Geo.distanceM(path[it].at, at) }?.takeIf { Geo.distanceM(path[it].at, at) <= 150 } ?: continue
+            val came = path[first].time
+            // Wie lange blieb man hier, bis es schnell weiterging?
+            val gone = path.drop(first).firstOrNull { (it.speedMs ?: 0f) > 4f && Geo.distanceM(it.at, at) > 100 }?.time ?: continue
+            val afoot = if (feels) steps.any { it >= came - 10.seconds && it <= gone } else gone - came >= 90.seconds
+            val until = came + 40.seconds
+            val part = LookBack.explain(own, path.filter { it.time <= until }, since, until, steps.filter { it <= came }, felt.filter { it.first <= until }, id)
+            val best = part.firstOrNull() ?: continue
+            if (part.sumOf { it.p } < LOOK_SURE || best.fit > 0.6) continue
+            val next = if (afoot) null else {
+                // Nur an den zwei letzten Halten nachfragen, an denen die eigene Fahrt noch passte.
+                if (asked++ < 2) model.loadChange(stop, came)
+                val rest = LookBack.explain(others(), path, came, now, steps, felt.filter { it.first >= came })
+                val top = rest.firstOrNull() ?: continue
+                val p = rest.filter { it.trip.departure.id == top.trip.departure.id || sameRun(it.trip, top.trip) }.sumOf { it.p }
+                val board = top.trip.stops[top.trip.boardIndex]
+                if (p < 0.9 || top.fit > 0.4 || top.late > LOOK_LATEST || board.at?.let { Geo.distanceM(it, at) <= 300 } != true) continue
+                top
+            }
+            Trace.event("lookback.left", "line" to leg.trip.departure.line, "station" to stop.name, "fit" to best.fit, "late" to best.late.inWholeSeconds,
+                "stayed" to (gone - came).inWholeSeconds, "next" to next?.trip?.departure?.line, "nextFit" to next?.fit)
+            if (next == null) return stop
+            if (found == null || best.fit + next.fit < found.second) found = stop to best.fit + next.fit
+        }
+        return found?.first
+    }
+
+    /**
+     * Zum Umsteigen muss man aussteigen und das nächste Fahrzeug erst kommen. Rollte das Handy an [stop] mit einem
+     * gewöhnlichen kurzen Halt einfach weiter, sitzt man noch im selben. Ohne dichte Ortungen bleibt es offen: true.
+     */
+    private fun pausedAt(stop: TripStop): Boolean {
+        val at = stop.at ?: return true
+        val from = (stop.arrival ?: return true) - 6.minutes
+        val here = fixTrail.filter { it.time >= from && it.accuracyM <= 50f && it.speedMs != null }
+        val first = here.indexOfFirst { Geo.distanceM(it.at, at) <= 400 }
+        val last = here.indexOfLast { Geo.distanceM(it.at, at) <= 400 }
+        if (first < 1 || last >= here.lastIndex) return true
+        val part = here.subList(first - 1, last + 2)
+        if (part.zipWithNext().any { (a, b) -> b.time - a.time > 25.seconds }) return true
+        val fast = part.filter { it.speedMs!! > 3.5f }
+        return fast.size < 2 || fast.zipWithNext().any { (a, b) -> b.time - a.time >= CHANGE_TAKES }
+    }
+
+    /** Anteile aller Fahrten beim letzten Blick zurück, und wie spät die eigene dabei war, wenn man noch darin sitzt. */
+    private var lookShares: Map<String, Double> = emptyMap()
+    private val ownLate = ArrayDeque<Triple<String, Instant, Duration>>()
+
+    /**
+     * Passt die eingecheckte Fahrt weiter genau zum Weg, und zwar ohne plötzlich später zu sein? Dann ist niemand
+     * umgestiegen. Wer wirklich wechselt, wartet: Danach läge die alte Fahrt Minuten hinter sich selbst zurück.
+     */
+    private fun stillFits(leg: Leg, now: Instant): Boolean {
+        if (!params.keepFitting) return false
+        val id = leg.trip.departure.id
+        val still = ownView?.takeIf { now - it.first <= 30.seconds }?.second?.firstOrNull { it.trip.departure.id == id && it.exit == null } ?: return false
+        if (still.fit > 0.4 || (lookShares[id] ?: 0.0) < 0.5 || still.p < 0.4 * lookShares.getValue(id)) return false
+        val before = ownLate.lastOrNull { it.first == id && now - it.second in 3.minutes..8.minutes } ?: ownLate.firstOrNull { it.first == id } ?: return false
+        return still.late - before.third <= 90.seconds
+    }
+
+    /**
+     * Der ganze Weg passt zur eigenen Fahrt, nur nicht zu einem Ausstieg an [stop]: Dort fuhr man durch. Wer danach an
+     * der Haltestelle steht, sitzt noch lange nicht im nächsten Bus, der dort abfährt.
+     */
+    private fun rodePast(leg: Leg, stop: TripStop, now: Instant): Boolean {
+        val id = leg.trip.departure.id
+        val all = ownView?.takeIf { now - it.first <= 20.seconds }?.second?.filter { it.trip.departure.id == id } ?: return false
+        val best = all.maxByOrNull { it.p } ?: return false
+        if (!params.keepFitting || (lookShares[id] ?: 0.0) < 0.8 || best.fit > 0.4 || all.filter { it.exit?.stationId == stop.stationId }.sumOf { it.p } > 0.1) return false
+        // Wer wirklich umstieg, hinkt der alten Fahrt um die Wartezeit hinterher.
+        val before = ownLate.lastOrNull { it.first == id && now - it.second in 3.minutes..8.minutes } ?: ownLate.firstOrNull { it.first == id } ?: return false
+        return best.late - before.third <= 90.seconds
+    }
+
+    /** Der Blick zurück ist für die eigene Fahrt und gegen [id]: Dann bucht auch das Modell nicht um. */
+    private fun looksWrong(leg: Leg, id: String, now: Instant): Boolean {
+        if (!params.keepFitting || ownView?.let { now - it.first <= 60.seconds } != true) return false
+        val own = lookShares[leg.trip.departure.id] ?: 0.0
+        val other = lookShares[id] ?: 0.0
+        return (own >= 0.8 && other <= 0.1) || (own >= 0.35 && own >= other * 0.7)
+    }
+
+    /** Ausgestiegen ist klar, nur wo genau? Passt ein anderer Halt viel besser zum Weg als [stop], dann dort. [rode]: sitzt schon in der nächsten Fahrt. */
+    private fun betterExit(leg: Leg, stop: TripStop, now: Instant, rode: Boolean = false): TripStop {
+        // Sitzt man schon in der nächsten Fahrt, gehören Ortungen und Schritte zu ihr — nicht zum alten Ausstieg.
+        if (rode) return stop
+        // Fähren legen langsam an, für die Uhr zu ungenau. Der Anleger, an dem man steht, ist es.
+        if (leg.trip.departure.product == "ferry") {
+            val last = fixTrail.filter { now - it.time <= 90.seconds && it.accuracyM <= 50f }
+            leg.trip.stops.drop(leg.trip.boardIndex + 1).filter { it.at != null }.map { s -> s to (last.minOfOrNull { Geo.distanceM(it.at, s.at!!) } ?: Double.MAX_VALUE) }
+                .minByOrNull { it.second }?.takeIf { it.second <= 100 }?.let { return it.first }
+        }
+        // Gleicher Name, anderer Steig: Dann bleibt es bei dem, was schon feststeht.
+        steppedOffAt(leg.trip, now)?.let {
+            if (it.stationId == stop.stationId || it.name == stop.name) return stop
+            Trace.event("lookback.exit", "from" to stop.name, "to" to it.name, "by" to "steps")
+            return it
+        }
+        endedAt(leg.trip, stop, now)?.let {
+            Trace.event("lookback.exit", "from" to stop.name, "to" to it.name, "by" to "place")
+            return it
+        }
+        rodeOnTo(leg, stop, now)?.let {
+            Trace.event("lookback.exit", "from" to stop.name, "to" to it.name, "by" to "rode on")
+            return it
+        }
+        val view = ownView?.takeIf { now - it.first <= 30.seconds }?.second?.filter { it.trip.departure.id == leg.trip.departure.id && it.exit != null } ?: return stop
+        val best = view.maxByOrNull { it.p } ?: return stop
+        if (best.p < 0.3 || best.p < 3 * view.filter { it.exit?.stationId == stop.stationId }.sumOf { it.p }) return stop
+        if (best.exit!!.stationId != stop.stationId) Trace.event("lookback.exit", "from" to stop.name, "to" to best.exit.name, "p" to best.p)
+        return best.exit
+    }
+
+    /**
+     * Der Halt, an dem man wirklich ankam, wenn das Fahrzeug nach [stop] noch weiterfuhr: Das Handy verließ [stop] mit
+     * Fahrtempo auf der Strecke dieser Fahrt und kam an einem späteren Halt zum Stehen. null: nichts spricht dafür.
+     * Wer an [stop] lief oder dort lange wartete, ist vielleicht umgestiegen und zählt nicht.
+     */
+    private fun rodeOnTo(leg: Leg, stop: TripStop, now: Instant): TripStop? {
+        if (!params.exitFollowsRide) return null
+        val at = stop.at ?: return null
+        val trip = leg.trip
+        val from = trip.stops.indexOfFirst { it === stop }.takeIf { it > trip.boardIndex }
+            ?: trip.stops.indexOfLast { it.stationId == stop.stationId }.takeIf { it > trip.boardIndex } ?: return null
+        val start = legStart(leg)
+        val good = fixTrail.filter { it.time >= start && it.accuracyM <= 60f }
+        if (good.isEmpty() || Geo.distanceM(good.last().at, at) <= 150 + good.last().accuracyM) return null
+        // Nur die Zeit rund um die Ankunft an [stop]; Linien, die zweimal an derselben Ecke vorbeikommen, gibt es.
+        val near = good.indices.filter { Geo.distanceM(good[it].at, at) <= 120 }
+        val came = near.firstOrNull { i -> stop.arrival?.let { good[i].time >= it - 5.minutes } != false } ?: return null
+        var left = came
+        while (left + 1 < good.size && Geo.distanceM(good[left + 1].at, at) <= 120) left++
+        if (left >= good.lastIndex) return null
+        val stood = good[left].time - good[came].time
+        val feels = feltAt != null && !shaky(now)
+        if (feels && walks.any { (t, _) -> t >= good[came].time - 10.seconds && t <= good[left].time }) return null
+        if (!feels && stood > 4.minutes) return null
+        var found: TripStop? = null
+        var seen = left
+        for (next in trip.stops.drop(from + 1)) {
+            val there = next.at ?: continue
+            if (Geo.distanceM(there, at) < 60) continue
+            val reach = minOf(100.0, Geo.distanceM(there, at) / 2)
+            val i = (seen + 1..good.lastIndex).firstOrNull { (good[it].speedMs ?: 9f) <= 2.5f && Geo.distanceM(good[it].at, there) <= reach } ?: continue
+            val way = good.subList(seen, i + 1)
+            // Gefahren, nicht gegangen: mehrere schnelle Ortungen, die letzte kurz vor dem Halt, und alles auf der Strecke.
+            val fast = way.filter { (it.speedMs ?: 0f) > 4.5f && it.accuracyM <= 40f }
+            if (fast.size < 3 || good[i].time - fast.last().time > 60.seconds) continue
+            if (fast.count { f -> trip.routeDistance(f.at)?.let { (d, allowed) -> d <= allowed } == true } < 0.9 * fast.size) break
+            found = next
+            seen = i
+        }
+        return found?.takeIf { f -> f.at?.let { Geo.distanceM(good.last().at, it) < Geo.distanceM(good.last().at, at) } != false }
+    }
+
+    /** Am gebuchten Ausstieg keinen Schritt gemacht, dafür an einem späteren Halt der Fahrt: Dann stieg man erst dort aus. */
+    private fun rolledOnTo(leg: Leg, exit: TripStop, now: Instant): TripStop? {
+        val to = steppedOffAt(leg.trip, now) ?: return null
+        val exitIdx = leg.trip.stops.indexOfFirst { it === exit }.takeIf { it > leg.trip.boardIndex }
+            ?: leg.trip.stops.indexOfLast { it.stationId == exit.stationId }
+        val toIdx = leg.trip.stops.indexOfFirst { it === to }.takeIf { it >= 0 } ?: leg.trip.stops.indexOf(to)
+        if (to.stationId == exit.stationId || to.name == exit.name || toIdx <= exitIdx) return null
+        val at = exit.at ?: return null
+        val since = (arrivedAt(leg) ?: return null) - 30.seconds
+        return to.takeIf { walks.none { (t, where) -> t >= since && where != null && Geo.distanceM(where, at) <= minOf(150.0, Geo.distanceM(at, to.at!!) / 2) } }
+    }
+
+    /** Ab wann die Ortungen zu dieser Fahrt gehören. */
+    private fun legStart(leg: Leg): Instant = (leg.trip.stops[leg.trip.boardIndex].departure ?: started) - 2.minutes
+
+    private var followedAt: Instant? = null
+
+    /** Der gebuchte Ausstieg war zu früh, das Handy fuhr weiter mit: Dann zieht er mit an den nächsten Halt. */
+    private fun followExit(now: Instant): List<AutopilotEffect> {
+        // Beim Weiterfahren sucht der Autopilot schon bald den nächsten Zug. Auch dann kann es noch der alte sein.
+        val s = state.takeIf { it is JourneyState.Changing || it is JourneyState.WhichTrain } ?: return emptyList()
+        if (followedAt?.let { now - it < LOOK_EVERY } == true) return emptyList()
+        followedAt = now
+        val leg = s.legs.lastOrNull() ?: return emptyList()
+        val exit = leg.exit ?: return emptyList()
+        val id = leg.trip.departure.id
+        if (userLeft == id || id in rejected || exit.stationId == leg.trip.last.stationId || (leftFor[id] ?: exit.arrival)?.let { now - it > EXIT_FOLLOWS } != false) return emptyList()
+        val to = (rodeOnTo(leg, exit, now) ?: rolledOnTo(leg, exit, now))
+            ?.takeIf { t -> val ea = exit.arrival; val ta = t.arrival; ea == null || ta == null || ta > ea } ?: return emptyList()
+        Trace.event("exit.followed", "from" to exit.name, "to" to to.name)
+        val area = StationArea(to.stationId, to.name, to.at!!)
+        watch = StationWatch(area).also { w -> lastGood?.let { w.onFix(it) } }
+        watchArea = area
+        state = JourneyState.Changing(s.legs.dropLast(1) + leg.copy(exit = to, review = review(leg, to, guessed = false)), area)
+        return listOfNotNull(leg.statusId?.let { AutopilotEffect.SetDestination(it, to) })
+    }
+
+    private fun modelShare(id: String): Double = belief().let { b -> (b.current + b.finished).filter { it.first.trip.departure.id == id }.sumOf { it.second } }
+
+    /** Hat dieses Handy in den letzten Minuten Schritte gemeldet, die keine sein konnten? */
+    private fun shaky(now: Instant): Boolean = falseSteps.any { now - it <= RESTLESS_FOR * 2 }
+
+    /** Schritte für den Blick zurück; von einem unruhigen Handy keine. */
+    private fun realSteps(now: Instant): List<Instant> = if (restless(now)) emptyList() else walks.map { it.first }
+
+    private fun onFootByFix(since: Instant): Boolean = fixTrail.count { it.time >= since && it.speedMs != null && it.speedMs in 0.7f..2.3f } >= 3
+
+    /** Seit [since] zu Fuß unterwegs, laut Schritten oder laut Ortung? Stehen allein kann auch der Zug. */
+    private fun onFootSince(since: Instant): Boolean =
+        walks.any { it.first >= since - 30.seconds } || onFootByFix(since)
+
+    /**
+     * An [stop] ausgestiegen und weggegangen? Ein Bus, der lange steht, sieht für die Ortung fast genauso aus: Sie zittert
+     * und meldet dabei Gehtempo. Spürt das Handy Bewegung, zählen darum nur Schritte in der Nähe des Halts oder ein Weg
+     * abseits der Strecke. Ohne Sensor (oder wenn er Schritte erfindet) muss die Ortung wirklich vorankommen.
+     */
+    private fun walkedAway(leg: Leg, stop: TripStop, since: Instant, now: Instant): Boolean {
+        if (!params.stepsProveExit) return if (shaky(now)) onFootByFix(since) else onFootSince(since)
+        val feels = feltAt?.let { now - it <= 3.minutes } == true && !shaky(now)
+        if (!feels) return onFootByFix(since) && strolled(since)
+        if (walks.any { (t, at) -> t >= since - 30.seconds && (at == null || stop.at?.let { Geo.distanceM(it, at) <= 500 } != false) }) return true
+        return onFootByFix(since) && lastGood?.let { fix -> leg.trip.routeDistance(fix.at)?.let { (d, allowed) -> d > allowed } } == true
+    }
+
+    /** Kam die Ortung seit [since] wirklich voran? Verglichen wird die Mitte der ersten mit der Mitte der letzten Hälfte. */
+    private fun strolled(since: Instant): Boolean {
+        val seen = fixTrail.filter { it.time >= since && it.accuracyM <= 60f }
+        if (seen.size < 6) return false
+        fun middle(part: List<Fix>) = LatLon(part.sumOf { it.at.lat } / part.size, part.sumOf { it.at.lon } / part.size)
+        val half = seen.size / 2
+        return Geo.distanceM(middle(seen.take(half)), middle(seen.takeLast(half))) >= maxOf(25.0, seen.map { it.accuracyM }.average())
+    }
+
+    /** Die Zeiten beim Einchecken. Fällt die Live-Meldung später auf "pünktlich" zurück, stimmt sie meist nicht. */
+    private val asBooked = HashMap<String, CandidateTrip>()
+
+    /** So oft hintereinander sah es so aus, als säße man noch in der Fahrt, die schon als beendet gilt. */
+    private var stillIn = 0
+
+    /** Mit genug erfundener Verspätung passt fast jeder Zug. Je mehr eine Fahrt davon braucht, desto klarer muss sie vorn liegen. */
+    private fun likelyLate(late: Duration, p: Double): Boolean = late <= 2.minutes || (late <= 5.minutes && p >= 0.95)
+
+    /** Wann man am Ausstieg wirklich ankam: die erste langsame Ortung dort. Der Fahrplan kennt die Verspätung oft nicht. */
+    private fun arrivedAt(leg: Leg): Instant? {
+        val exit = leg.exit ?: return null
+        val planned = leg.trip.stops.firstOrNull { it.stationId == exit.stationId }?.arrival ?: exit.arrival ?: return null
+        val at = exit.at ?: return planned
+        return fixTrail.firstOrNull { it.time >= planned - 3.minutes && (it.speedMs ?: 0f) <= 3f && Geo.distanceM(it.at, at) <= 250 + it.accuracyM }?.time ?: planned
+    }
+
+    /** Wann das Handy zuletzt Schritte meldete, obwohl es mit Fahrtempo unterwegs war. */
+    private val falseSteps = ArrayDeque<Instant>()
+
+    /** Wackelt das Handy in dieser Fahrt so, dass man seinen Schritten nicht trauen kann? */
+    private fun restless(now: Instant): Boolean {
+        val lately = falseSteps.filter { now - it <= RESTLESS_FOR }
+        // Über zwei Minuten verteilt: Ein paar Sekunden Drängeln an der Tür machen aus dem Handy noch keinen Lügner.
+        return lately.size >= 3 && lately.last() - lately.first() >= 2.minutes
+    }
+
+    /**
+     * Schritte, die keine sind: Bei Fahrtempo ist niemand ausgestiegen, da wackelt nur das Handy. Und wer unterwegs
+     * dauernd falsche Schritte meldet, dem glaubt man sie auch am nächsten Halt nicht. Dort zählt erst wieder, was die
+     * Ortung als Gehen sieht. Sonst wird aus jedem Halt mit unruhiger Hand ein Umstieg.
+     */
+    private fun noRealSteps(input: AutopilotInput): Boolean {
+        if (input !is AutopilotInput.Steps && (input as? AutopilotInput.Shaking)?.shake != Shake.Walking) return false
+        val now = input.time
+        val fix = lastGood?.takeIf { now - it.time <= 15.seconds && it.accuracyM <= 50f }
+        val v = fix?.speedMs
+        if (v != null && v > NO_STEPS_ABOVE) {
+            falseSteps.addLast(now)
+            while (now - falseSteps.first() > RESTLESS_FOR * 2) falseSteps.removeFirst()
+            return true
+        }
+        return restless(now) && !(v != null && v in 0.7f..2.3f)
     }
 
     private suspend fun dispatch(input: AutopilotInput): List<AutopilotEffect> = when (input) {
@@ -334,7 +1054,8 @@ class Autopilot(
         is AutopilotInput.PickTrain -> onPick(input)
         is AutopilotInput.OtherTrain -> when (val s = state) {
             is JourneyState.WhichTrain -> listOf(AutopilotEffect.OpenBoard(s.station))
-            else -> emptyList()
+            // „Keine davon“: nicht noch einmal nach dieser Fahrt fragen.
+            else -> emptyList<AutopilotEffect>().also { if (s.missed != null) forgetMissed(input.time) }
         }
         is AutopilotInput.ConfirmExit -> onExit(input, byUser = true)
         is AutopilotInput.CorrectExit -> onCorrectExit(input)
@@ -349,6 +1070,7 @@ class Autopilot(
             feltAt = input.time
             if (feltFrom == null) feltFrom = input.time
             if (input.shake == Shake.Walking) walked(input.time)
+            if (input.shake == Shake.Rolling) lastRoll = input.time
             emptyList()
         }
         is AutopilotInput.WrongTrip -> onWrongTrip(input)
@@ -422,23 +1144,76 @@ class Autopilot(
     }
 
     /**
+     * Seit dem letzten Ausstieg (oder dem Start) nicht gefahren, und die Ortung sah lückenlos zu. Dann sitzt man in
+     * nichts Neuem, auch wenn das Handy auf dem Küchentisch kurz rollt.
+     */
+    private fun neverRolled(legs: List<Leg>): Boolean {
+        val now = lastGood?.time ?: return false
+        val since = (legs.lastOrNull()?.let { arrivedAt(it) } ?: started) + 20.seconds
+        val seen = fixTrail.filter { it.time >= since }
+        // Das letzte Rollen vor dem Ausstieg gehört noch zur alten Fahrt.
+        val exit = legs.lastOrNull()?.exit?.at
+        if (seen.size < 6 || seen.any { it.speedMs == null || it.accuracyM > 50f || (it.speedMs > 3.5f && (exit == null || Geo.distanceM(it.at, exit) > 350)) }) return false
+        if (seen.first().time - since > 1.minutes || seen.zipWithNext().any { (a, b) -> b.time - a.time > 1.minutes }) return false
+        return Geo.distanceM(seen.first().at, seen.last().at) <= 2.0 * (now - since).inWholeSeconds.coerceAtLeast(60)
+    }
+
+    /**
+     * Der Fahrplan sagt „schon weg“, aber der Bus war selbst zu spät: So viel zählt der Blick zurück beim Anschluss mit.
+     * Früher als gemeldet zählt nicht, das hieße nur, dass man noch weniger Zeit zum Umsteigen hatte.
+     */
+    private fun missedLate(late: Duration): Duration = late.coerceAtLeast(Duration.ZERO)
+
+    /**
      * Fuhr [trip] schon ab, bevor man aus der letzten Fahrt ausstieg? Dann kann man danach nicht eingestiegen sein. Am
      * Ziel passte der Zug nebenan sonst noch eine Minute lang besser zur Uhr und bekam einen Check-in obendrauf.
      */
-    private fun over(trip: CandidateTrip, legs: List<Leg>): Boolean {
+    private fun over(trip: CandidateTrip, legs: List<Leg>, late: Duration = Duration.ZERO): Boolean {
+        // Eine Fähre ist so langsam, dass die Ortung sie für einen Fußgänger hält.
+        if (trip.departure.product != "ferry" && neverRolled(legs)) return true
         val off = legs.lastOrNull()?.exit?.arrival ?: return false
         val board = trip.stops[trip.boardIndex]
-        if (board.departure?.let { it < off - 2.minutes } == true) return true
+        if (board.departure?.let { it + late < off - 2.minutes } == true) return true
+        if (stillRidingAt(board, legs, late)) return true
         // Fallen die Live-Zeiten auf den Plan zurück, liegt die Ankunft plötzlich weit in der Vergangenheit. Wer am selben
         // Bahnhof einstieg, muss nach dem erlebten Ausstieg erst wieder dorthin zurück: Der Zug nebenan war es nicht.
         val last = legs.last()
         val start = last.trip.stops[last.trip.boardIndex].at ?: return false
         if (board.at?.let { Geo.distanceM(it, start) <= 600 } != true) return false
-        return leftFor[last.trip.departure.id]?.let { left -> board.departure?.let { it < left - 2.minutes } } == true
+        return leftFor[last.trip.departure.id]?.let { left -> board.departure?.let { it + late < left - 2.minutes } } == true
+    }
+
+    /** Wann das Handy zuletzt eine Fahrt gespürt hat. */
+    private var lastRoll: Instant? = null
+
+    /**
+     * Laut Fahrplan ist man am Endhalt, das Handy spürt aber noch die Fahrt: Dann steht der Zug vor dem Bahnhof oder kommt
+     * unbemerkt zu spät. Ausgestiegen ist erst, wer eine Minute lang nicht mehr rollt. Nach zwanzig Minuten gilt der Fahrplan.
+     */
+    private fun rollsOn(end: TripStop, now: Instant): Boolean =
+        lastRoll?.let { now - it <= 60.seconds } == true && end.arrival?.let { now <= it + 20.minutes } != false
+
+    /**
+     * Fuhr da etwas ab, während man nachweislich noch auf den Ausstieg der letzten Fahrt zurollte? Gemessen an der
+     * Ortung, nicht an der gemeldeten Ankunft: Kommt der Zug unbemerkt acht Minuten zu spät, war der Bus längst weg.
+     */
+    private fun stillRidingAt(board: TripStop, legs: List<Leg>, late: Duration = Duration.ZERO): Boolean {
+        val exit = legs.lastOrNull()?.exit ?: return false
+        val at = exit.at ?: return false
+        val from = (exit.arrival ?: return false) - 5.minutes
+        val came = fixTrail.firstOrNull { it.time >= from && (it.speedMs ?: 9f) <= 3f && Geo.distanceM(it.at, at) <= 250 } ?: return false
+        // Kurz davor noch schnell unterwegs, sonst kam nur die Ortung zu spät und nicht der Zug.
+        if (fixTrail.none { it.time < came.time && came.time - it.time <= 1.minutes && (it.speedMs ?: 0f) > 6f }) return false
+        // Und wer woanders einsteigt, muss erst dorthin: So schnell ist zwischen zwei Haltestellen niemand zu Fuß.
+        val way = board.at?.let { (Geo.distanceM(it, at) - 250).coerceAtLeast(0.0) / 2.5 } ?: 0.0
+        return board.departure?.let { it + late < came.time + way.seconds - 1.minutes } == true
     }
 
     /** Gute Ortungen der letzten [TRAIL], um später zu wissen, ob man am Einstieg war. */
     private val fixTrail = ArrayDeque<Fix>()
+
+    /** Auch die ungenauen Ortungen, und zwar da, wo sie wirklich lagen. Nur für den Blick zurück: Der rechnet die Ungenauigkeit mit ein. */
+    private val pathTrail = ArrayDeque<Fix>()
 
     /**
      * Wer an keinem Halt von [trip] war, als sie dort abfuhr, sitzt nicht drin. Auf der Autobahn neben den Gleisen passt
@@ -622,9 +1397,58 @@ class Autopilot(
     /** Aus dieser Fahrt hat sich der Fahrgast selbst ausgetragen. */
     private var userLeft: String? = null
 
+    /** Der letzte Blick zurück ohne Check-in: wann, Anteil je Fahrt, und der Anteil der besten. */
+    private var openView: Triple<Instant, Map<String, Double>, Double>? = null
+
+    /** Fahrten, die den ganzen Weg nicht erklären, und wann das berechnet wurde. */
+    private var ruledOut: Pair<Instant, Set<String>>? = null
+
+    /** Merkt sich, welche der geprüften Fahrten [asked] nicht zum Weg passen. Nur wenn man wirklich fahren sah. */
+    private fun weigh(asked: List<CandidateTrip>, all: List<LookBack.Match>, since: Instant, now: Instant) {
+        val moving = pathTrail.filter { it.time >= since && it.accuracyM <= 50f && (it.speedMs ?: 0f) > 8f }
+        ruledOut = if (moving.size < 5 || moving.last().time - moving.first().time < 1.minutes) null else {
+            val fits = all.filter { it.fit <= NO_FIT }.map { it.trip.departure.id }.toSet()
+            now to asked.map { it.departure.id }.filter { it !in fits }.toSet()
+        }
+    }
+
+    /** Der Weg im Ganzen schließt [id] aus: zu schnell durch ihre Halte, neben ihrer Strecke, zur falschen Zeit. */
+    private fun ruledOut(id: String, now: Instant): Boolean = params.keepFitting && ruledOut?.let { (at, ids) -> now - at <= 20.seconds && id in ids } == true
+
+    /** Der ganze Weg spricht klar für eine andere Fahrt: Dann ist [trip] nur auf dem letzten Stück ähnlich. */
+    private fun outvoted(trip: CandidateTrip, now: Instant): Boolean {
+        val (at, shares, best) = openView ?: return false
+        if (state is JourneyState.OnTrain || now - at > 20.seconds) return false
+        val own = model.loaded().filter { it.departure.id == trip.departure.id || sameRun(it, trip) }.maxOfOrNull { shares[it.departure.id] ?: 0.0 } ?: 0.0
+        // Klar überstimmt, oder zwei Bahnen kommen in Frage, und der ganze Weg spricht eher für die andere: Dann noch warten.
+        return best >= LOOK_SURE && own <= 0.05 || !trip.departure.onRoad && best >= 0.5 && own <= 0.75 * best
+    }
+
     /** Diese Fahrt scheidet aus: nie an ihrem Halt gewesen, oder während einer Korrektur kein Einstieg möglich. */
-    private fun unfit(trip: CandidateTrip, now: Instant): Boolean =
+    private fun unfit(trip: CandidateTrip, now: Instant): Boolean = beforeMissed(trip) || unseenOnRoad(trip, now) || outvoted(trip, now) || ruledOut(trip.departure.id, now) ||
         neverThere(trip, now) || neverOnFoot(trip) || correcting?.let { it.trip.departure.id != trip.departure.id && !couldBoard(it, trip, now) } == true
+
+    /**
+     * Ist noch offen, welche U-Bahn es eben war, kann eine Fahrt, die vor diesem Ausstieg abfuhr, nicht die nächste sein.
+     * Steht sie selbst zur Wahl, darf sie sich noch als die richtige herausstellen.
+     */
+    private fun beforeMissed(trip: CandidateTrip): Boolean {
+        val m = state.missed ?: return false
+        if (m.options.any { it.trip.departure.id == trip.departure.id }) return false
+        val off = m.options.mapNotNull { it.exit.arrival }.minOrNull() ?: return false
+        return trip.stops[trip.boardIndex].departure?.let { it < off } == true
+    }
+
+    /**
+     * Ein Bus fährt unter freiem Himmel: Wer in ihm sitzt, den sieht die Ortung fahren. Kam seit der Abfahrt minutenlang
+     * keine schnelle Ortung, saß man eher in der U-Bahn. Misst das Handy kein Tempo, sagt die Regel nichts.
+     */
+    private fun unseenOnRoad(trip: CandidateTrip, now: Instant): Boolean {
+        if (!trip.departure.onRoad || trip.departure.product == "ferry") return false
+        val dep = trip.stops[trip.boardIndex].departure ?: return false
+        if (now < dep + 2.minutes || fixTrail.isEmpty() || fixTrail.first().time > dep) return false
+        return fixTrail.none { it.time >= dep - 30.seconds && (it.speedMs == null || it.speedMs > 3f) }
+    }
 
     /** Wann die App den Ausstieg aus einer Fahrt bemerkt hat, unabhängig vom Fahrplan. */
     private val leftFor = HashMap<String, Instant>()
@@ -635,9 +1459,9 @@ class Autopilot(
         val at = board.at ?: return null
         val start = leg.trip.stops[leg.trip.boardIndex]
         if (start.at?.let { Geo.distanceM(it, at) <= 600 } != false) return null
-        return leg.trip.stops.drop(leg.trip.boardIndex + 1).firstOrNull { s ->
+        return leg.trip.stops.drop(leg.trip.boardIndex + 1).filter { s ->
             s.at?.let { Geo.distanceM(it, at) <= 400 } == true && s.arrival != null && board.departure?.let { it >= s.arrival!! - 1.minutes } == true
-        }
+        }.minWithOrNull(compareBy<TripStop>({ (Geo.distanceM(it.at!!, at) / 20.0).toInt() }, { (board.departure!! - it.arrival!!).absoluteValue }))
     }
 
     /** Zuletzt länger gegangen als nur durch den Wagen. */
@@ -650,15 +1474,15 @@ class Autopilot(
     }
 
     private suspend fun changeBy(stop: TripStop, next: CandidateTrip, now: Instant): List<AutopilotEffect> {
-        val out = leaveBy(stop, now)
+        val out = leaveBy(stop, now, rode = true)
         return if (state is JourneyState.Finished) out else out + board(state.legs, next)
     }
 
     /** Das Modell sagt: an [stop] ausgestiegen. Wer dabei gelaufen ist, ist wirklich draußen; Stehen kann auch der Zug. */
-    private fun leaveBy(stop: TripStop, now: Instant): List<AutopilotEffect> {
+    private fun leaveBy(stop: TripStop, now: Instant, rode: Boolean = false): List<AutopilotEffect> {
         val leg = (state as? JourneyState.OnTrain)?.leg ?: (state as? JourneyState.WhichExit)?.leg
         val walked = model.walkingFor(now) > Duration.ZERO || exitWatch?.check?.reasons?.any { it == ExitReason.Walking || it == ExitReason.Steps } == true
-        val out = onExit(AutopilotInput.ConfirmExit(now, stop.stationId))
+        val out = onExit(AutopilotInput.ConfirmExit(now, stop.stationId), rode = rode)
         // Endete die Fahrt dort, kann man nicht darin sitzen geblieben sein.
         autoLeft = leg?.takeIf { !walked && stop.stationId != it.trip.last.stationId }?.let { AutoLeft(it.trip.departure.id, stop.stationId) }
         return out
@@ -691,7 +1515,7 @@ class Autopilot(
         watchArea = null
         offTrack = 0
         remindedExit = false
-        val p = model.belief().current.filter { it.first.trip.departure.id == back.trip.departure.id }.sumOf { it.second }
+        val p = belief().current.filter { it.first.trip.departure.id == back.trip.departure.id }.sumOf { it.second }
         state = JourneyState.OnTrain(legs.dropLast(1), back, confidence = p)
         Trace.event("wrong.back", "line" to back.trip.departure.line, "id" to back.trip.departure.id)
         return listOfNotNull(back.statusId?.let { AutopilotEffect.SetDestination(it, back.plannedExit ?: back.trip.last) })
@@ -719,7 +1543,7 @@ class Autopilot(
         val board = leg.trip.stops[leg.trip.boardIndex]
         val station = StationArea(board.stationId, board.name, board.at ?: lastGood?.at ?: LatLon(0.0, 0.0))
         // Weiter mit dem, was das Modell sonst noch für möglich hält; die Regeln verfolgen dieselben Fahrten mit.
-        val others = model.belief().current.filter { it.first.trip.departure.id !in rejected }
+        val others = belief().current.filter { it.first.trip.departure.id !in rejected }
             .distinctBy { it.first.trip.departure.id }
         follow = Follow(others.map { it.first.trip to 1.0 }, boardedHere = true)
         remindedFirst = false
@@ -742,7 +1566,7 @@ class Autopilot(
      */
     private suspend fun decide(now: Instant): List<AutopilotEffect> {
         if (model.walkingFor(now) >= WALKED_OFF) walkedOffAt = now
-        val b = model.belief()
+        val b = belief()
         // Je Fahrt zusammenzählen: Ist die 133 zu 100 % sicher und nur der Einstieg zu je einem Drittel Neumarkt,
         // Heumarkt oder Rathaus, ist die Fahrt trotzdem sicher. Vorher zählte die beste Einzelkombination (38 %), und
         // die App checkte erst Halte später ein, mit falschem Einstieg.
@@ -819,21 +1643,26 @@ class Autopilot(
                 } ?: backAboard(s.legs, b, now)?.takeIf { undo == null }
                 when {
                     again != null -> resumeLast(s.legs, again.trip)
-                    taken != null && taken.second >= params.sure && taken.first.trip.departure.id !in known && taken.first.trip.departure.id !in rejected &&
-                        !over(taken.first.trip, s.legs) && !unfit(taken.first.trip, now) && !onFoot && proven(taken.first.trip, taken.second, now) -> {
+                    taken != null && taken.second >= (if (taken.first.trip.departure.product == "subway") maxOf(params.sure, TUBE_SURE) else params.sure) && taken.first.trip.departure.id !in known && taken.first.trip.departure.id !in rejected &&
+                        !over(taken.first.trip, s.legs) && !unfit(taken.first.trip, now) && !onFoot && proven(taken.first.trip, taken.second, now) && !gainsaid(taken.first.trip, now) -> {
                         Trace.event("certain", "line" to taken.first.trip.departure.line, "id" to taken.first.trip.departure.id,
                             "confidence" to taken.second, "board" to taken.first.board.name, "by" to "model")
                         val before = bookMissed(s.legs, taken.first.trip.departure.id, b, now)
-                        before + board(state.legs, taken.first.trip)
+                        // Zwei Halte U-Bahn sind oft vorbei, ehe sie sicher ist. Dann gleich mit dem Ausstieg eintragen.
+                        val ended = done?.takeIf { (leg, p) ->
+                            leg.trip.departure.id == taken.first.trip.departure.id && leg.exitStop != null && p >= 0.5 && p >= taken.second * 2 / 3
+                        }?.first?.exitStop ?: leftBehindAt(taken.first.trip, now)
+                        before + if (ended != null) bookRidden(state.legs, taken.first.trip, ended, now) else board(state.legs, taken.first.trip)
                     }
                     // Zeiten abgleichen: Bevor die vollen Punkte verfallen, reicht der klare Favorit im Rennen.
-                    ride != null && ride.second >= params.likely && ride.first.trip.departure.id !in known &&
+                    // Ein Bus muss dafür erst bewiesen sein: Er fährt an jeder Ecke ab, während man aus der U-Bahn kommt.
+                    ride != null && ride.second >= params.likely && (!ride.first.trip.departure.onRoad || proven(ride.first.trip, ride.second, now)) && ride.first.trip.departure.id !in known &&
                         ride.first.trip.departure.id !in rejected && !over(ride.first.trip, s.legs) && !unfit(ride.first.trip, now) && !offSince(ride.first.trip) && closing(ride.first.trip, now) && !atBoard(ride.first.trip, now) -> {
                         Trace.event("certain", "line" to ride.first.trip.departure.line, "id" to ride.first.trip.departure.id,
                             "confidence" to ride.second, "board" to ride.first.board.name, "by" to "model before points drop")
                         board(s.legs, ride.first.trip)
                     }
-                    done != null && done.second >= params.sure && done.first.trip.departure.id !in known && done.first.exitStop != null && !over(done.first.trip, s.legs) && !unfit(done.first.trip, now) -> {
+                    done != null && done.second >= params.sure && done.first.trip.departure.id !in known && done.first.exitStop != null && !over(done.first.trip, s.legs) && !unfit(done.first.trip, now) && !gainsaid(done.first.trip, now) -> {
                         val exit = done.first.exitStop!!
                         Trace.event("certain", "line" to done.first.trip.departure.line, "id" to done.first.trip.departure.id,
                             "confidence" to done.second, "board" to done.first.board.name, "exit" to exit.name, "by" to "model after the ride")
@@ -845,8 +1674,11 @@ class Autopilot(
                     // Nur statt der sichtbaren Frage; im stillen Rennen gelten 75 % und die halbe Minute.
                     s is JourneyState.WhichTrain && !s.quiet && s.likely != null && s.likely!!.trip.departure.id !in known &&
                         s.likely!!.trip.departure.id !in rejected && !over(s.likely!!.trip, s.legs) && !unfit(s.likely!!.trip, now) && !offSince(s.likely!!.trip) &&
+                        !gainsaid(s.likely!!.trip, now) && !beforeDep(s.likely!!.trip, now) &&
                         // Gleich nach einem Umstieg stammen die Prozente noch von den Regeln. Das Modell muss sie auch für möglich halten.
-                        (takenP[s.likely!!.trip.departure.id] ?: 0.0) >= params.noQuestion && !atBoard(s.likely!!.trip, now) -> {
+                        (takenP[s.likely!!.trip.departure.id] ?: 0.0) >= params.noQuestion && !atBoard(s.likely!!.trip, now) &&
+                        taken?.takeIf { it.first.trip.departure.id == s.likely!!.trip.departure.id }?.let { !atBoard(it.first.trip, now) } != false &&
+                        lastGood?.let { !(s.likely!!.trip.departure.onRoad && besideRoad(s.likely!!.trip, it)) } != false -> {
                         val lead = s.likely!!
                         Trace.event("certain", "line" to lead.trip.departure.line, "id" to lead.trip.departure.id,
                             "confidence" to lead.confidence, "by" to "likely, no question")
@@ -871,7 +1703,7 @@ class Autopilot(
                 val exit = done?.takeIf { it.second >= params.sure && it.first.trip.departure.id == leg.trip.departure.id }?.first?.exitStop
                     ?.takeIf { exitWatch?.declinedAt(it.stationId) != true && stayed != AutoLeft(leg.trip.departure.id, it.stationId) && !onlyStanding && (checking == null || it.stationId == checking.stationId) }
                     // Eine Bahn steht auch mal zehn Minuten auf der Strecke, während die Tafel sie weiterfahren lässt. Hinaus kommt man nur zu Fuß.
-                    ?.takeIf { leg.trip.departure.onRoad || it.stationId == leg.trip.last.stationId || gotOff(leg, it, now) }
+                    ?.takeIf { leg.trip.departure.onRoad || (it.stationId == leg.trip.last.stationId && !rollsOn(it, now)) || gotOff(leg, it, now) }
                 // Schon im nächsten Zug: Die Geschichte sagt, wo man aus diesem ausgestiegen ist und worin man jetzt sitzt.
                 // Auf gemeinsamem Gleis merken die Regeln das nie, die S-Bahn und der RB sehen von innen gleich aus.
                 // Alle Wege zusammen, die von dieser in dieselbe nächste Fahrt führen; was davor war, ist hier gleich.
@@ -879,6 +1711,9 @@ class Autopilot(
                     .groupBy { (p, _) -> p.last().trip.departure.id }.values
                     .map { same -> same.first().first to same.sumOf { it.second } }.maxByOrNull { it.second }?.takeIf { it.second >= params.sure }
                 val path = onward?.first
+                val stillOnLeg = ownView?.takeIf { now - it.first <= 30.seconds }?.second
+                    ?.firstOrNull { it.trip.departure.id == leg.trip.departure.id && it.exit == null }
+                    ?.let { it.p >= 0.7 && it.fit <= 0.6 } == true
                 val changed = path?.takeIf { it.size >= 2 && it.last().exit == null && it.last().trip.departure.id != leg.trip.departure.id }
                     ?.let { p -> p.dropLast(1).lastOrNull { it.trip.departure.id == leg.trip.departure.id }?.exitStop?.let { it to p.last() } }
                     // Ausgestiegen ist man dort, wo die nächste Fahrt abfuhr. Beginnt sie kilometerweit weg, fehlt etwas dazwischen.
@@ -886,15 +1721,15 @@ class Autopilot(
                     ?.takeIf { (stop, next) -> path.size > 2 && path[path.size - 2].trip.departure.id != leg.trip.departure.id || stop.at == null || next.board.at?.let { Geo.distanceM(it, stop.at) <= 1_500 } != false }
                     // Umstieg erst, wenn auch der neue Zug bewiesen ist; bis dahin bleibt der alte Check-in stehen.
                     ?.takeIf { (_, next) -> next.trip.departure.id !in rejected && !neverThere(next.trip, now) && proven(next.trip, onward.second, now) }
-                    ?.takeIf { (stop, _) -> gotOff(leg, stop, now) }
+                    ?.takeIf { (stop, _) -> !stillOnLeg && gotOff(leg, stop, now) && pausedAt(stop) && !stillFits(leg, now) && !rodePast(leg, stop, now) }
                 // Auch die nächste Fahrt ist schon wieder vorbei: beide Ausstiege stehen im Weg.
                 val passed = path?.takeIf { it.size >= 2 && it.last().exitStop != null && done != null && done.second >= params.sure &&
                     done.first.trip.departure.id == it.last().trip.departure.id && it.last().trip.departure.id !in rejected && !neverThere(it.last().trip, now) }
                 // Eingecheckt, aber inzwischen spricht fast alles für einen anderen Zug vom selben Bahnsteig: umbuchen.
                 val rival = ride?.takeIf { s is JourneyState.OnTrain && changed == null }?.takeIf { (r, p) ->
                     val id = r.trip.departure.id
-                    id != leg.trip.departure.id && id !in rejected && s.legs.none { it.trip.departure.id == id } && p >= params.rivalSure &&
-                        (takenP[leg.trip.departure.id] ?: 0.0) <= params.rivalOwn && !neverThere(r.trip, now) && (couldBoard(leg, r.trip, now) || tookOther(leg, s.legs, id, b, now)) && proven(r.trip, p, now) &&
+                    id != leg.trip.departure.id && id !in rejected && s.legs.none { it.trip.departure.id == id } && p >= params.rivalSure && !looksWrong(leg, id, now) && !ruledOut(id, now) &&
+                        (takenP[leg.trip.departure.id] ?: 0.0) <= params.rivalOwn && !neverThere(r.trip, now) && (couldBoard(leg, r.trip, now) || tookOther(leg, s.legs, id, b, now)) && proven(r.trip, p, now) && !gainsaid(r.trip, now) &&
                         sureSince[id]?.let { now - it >= (if (settled(leg.trip)) params.settledRivalS else params.sureForS).seconds } == true &&
                         // Führt der Weg erst durch die eigene Fahrt, ist es ein Umstieg, und der braucht Schritte (gotOff).
                         b.paths.filter { (path, _) -> path.lastOrNull()?.trip?.departure?.id == id && path.any { it.trip.departure.id == leg.trip.departure.id } }.sumOf { it.second } < p / 2
@@ -904,7 +1739,7 @@ class Autopilot(
                 // Fährt der andere erst später an einem Halt der eigenen Fahrt ab, war diese nicht falsch: Dort ist man umgestiegen.
                 val between = rival?.let { r -> changedInto(leg, r.trip) }
                 when {
-                    rival != null && between != null && gotOff(leg, between, now) -> {
+                    rival != null && between != null && !stillOnLeg && gotOff(leg, between, now) && pausedAt(between) && !stillFits(leg, now) && !rodePast(leg, between, now) -> {
                         Trace.event("exit.auto", "station" to between.name, "reason" to "model: changed to ${rival.trip.departure.line}, not wrong")
                         Trace.event("certain", "line" to rival.trip.departure.line, "id" to rival.trip.departure.id,
                             "confidence" to ride.second, "board" to rival.board.name, "by" to "model change")
@@ -927,10 +1762,11 @@ class Autopilot(
                         changeBy(stop, next.trip, now)
                     }
                     passed != null && passed.first { it.trip.departure.id == leg.trip.departure.id }.exitStop != null -> {
-                        val stop = passed.first { it.trip.departure.id == leg.trip.departure.id }.exitStop!!
+                        val i = passed.indexOfFirst { it.trip.departure.id == leg.trip.departure.id }
                         val last = passed.last()
+                        val stop = passed.getOrNull(i + 1)?.let { changedInto(leg, it.trip) } ?: passed[i].exitStop!!
                         Trace.event("exit.auto", "station" to stop.name, "reason" to "model: changed to ${last.trip.departure.line}, already over")
-                        val out = onExit(AutopilotInput.ConfirmExit(now, stop.stationId))
+                        val out = onExit(AutopilotInput.ConfirmExit(now, stop.stationId), rode = true)
                         if (state is JourneyState.Finished) out else {
                             Trace.event("certain", "line" to last.trip.departure.line, "id" to last.trip.departure.id,
                                 "confidence" to onward?.second, "board" to last.board.name, "exit" to last.exitStop?.name, "by" to "model change after the ride")
@@ -976,7 +1812,8 @@ class Autopilot(
             val id = leg.trip.departure.id
             val exit = leg.exitStop ?: continue
             val p = b.paths.filter { (x, _) -> x.dropLast(1).any { it.trip.departure.id == id } }.sumOf { it.second }
-            if (p < params.sure || id in rejected) continue
+            if (p < params.sure || id in rejected || ruledOut(id, now)) continue
+            if (stillRidingAt(leg.board, state.legs)) continue
             Trace.event("certain", "line" to leg.trip.departure.line, "id" to id, "confidence" to p, "board" to leg.board.name,
                 "exit" to exit.name, "by" to "model, earlier ride")
             out += bookRidden(state.legs, leg.trip, exit, now)
@@ -1016,7 +1853,7 @@ class Autopilot(
         if (trip.departure.id in rejected) return false
         if (!modelDecides) return true
         if (unfit(trip, lastGood?.time ?: started)) return false
-        val p = model.belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
+        val p = belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
         if (p < 0.9) Trace.event("model.veto", "line" to trip.departure.line, "model" to p)
         // Auch die Regeln checken nur ein, was das Modell schon bewiesen hat: erst sicher, dann einloggen.
         return p >= 0.9 && proven(trip, p, lastGood?.time ?: started)
@@ -1066,19 +1903,56 @@ class Autopilot(
         // Handy in der Hand rüttelt wie eine Fahrt.
         // Beim Start schon in Fahrt: Den Einstieg hat niemand gesehen, und die erstbeste Fahrt sieht schnell sicher aus.
         val hurried = legsSoFar() == 0 && model.startedRiding
+        // Ein Bus hat Empfang. Fehlt die Ortung seit Minuten, sitzt man eher in der U-Bahn als in ihm.
+        if (trip.departure.onRoad && (fix == null || now - fix.time >= ROAD_BLIND)) {
+            Trace.event("model.wait", "line" to trip.departure.line, "where" to "road without a fix")
+            return false
+        }
         val ok = if (hurried && held < params.hurryHoldS.seconds) false else when (where) {
             Whereabouts.At.Board, Whereabouts.At.Unclear -> false
             Whereabouts.At.Away -> p >= RECOGNIZED || held >= (if (p >= params.sureEarly) params.sureForS else params.sureEarlyS).seconds
             Whereabouts.At.Unknown -> (blind && held >= params.sureForS.seconds * 3) || (rolled && held >= params.sureForRolledS.seconds)
         }
+        // Am Bahnhof fährt oft ein Bus los wie der eigene Zug, und auf den ersten Metern sehen beide gleich aus. Darum muss
+        // das Handy beim Einchecken auf der Strecke des Busses sein und nicht ein paar Straßen daneben auf den Gleisen.
+        if (ok && trip.departure.onRoad && fix != null && besideRoad(trip, fix)) {
+            Trace.event("model.wait", "line" to trip.departure.line, "where" to "beside the road")
+            return false
+        }
         // Ein Zug wartet auf seine Minute. Vor der (echten) Abfahrt kann man sich in ihm noch nicht entfernt haben.
-        if (ok && trip.stops[trip.boardIndex].departure?.let { now < it } == true) {
+        // Und in der Minute der Abfahrt schon weit weg vom Halt zu sein heißt nicht, dass man mitfährt: Man war nie dort.
+        if (ok && trip.stops[trip.boardIndex].departure?.let { now < if (where == Whereabouts.At.Away) it + 45.seconds else it } == true) {
             Trace.event("model.wait", "line" to trip.departure.line, "where" to "before departure")
             return false
         }
         if (!ok) Trace.event("model.wait", "line" to trip.departure.line, "held" to held.inWholeSeconds, "where" to where.name,
             "away" to fix?.let { f -> board?.let { Geo.distanceM(f.at, it).toInt() } })
         return ok
+    }
+
+    /**
+     * Der Halt, an dem die letzte schnelle Bewegung endete, wenn die Fahrt dort seit [LEFT_BEHIND] wieder weg ist: Dort ist
+     * man ausgestiegen. Nicht der Halt, der jetzt am nächsten liegt, denn zu Fuß ist man schnell halb beim übernächsten.
+     */
+    private fun leftBehindAt(trip: CandidateTrip, now: Instant): TripStop? {
+        if (lastGood?.let { now - it.time <= 30.seconds } != true) return null
+        val good = fixTrail.filter { it.accuracyM <= 60f }
+        val rolled = good.indexOfLast { (it.speedMs ?: 0f) > 4f }
+        val still = good.getOrNull(rolled + 1)?.takeIf { rolled >= 0 && now - it.time >= 1.minutes } ?: return null
+        // Zwischen Rollen und Stehen klafft eine Lücke: Dann weiß niemand, wo es endete.
+        if (still.time - good[rolled].time > 1.minutes) return null
+        val stop = trip.stops.drop(trip.boardIndex + 1).filter { it.at != null }.minByOrNull { Geo.distanceM(it.at!!, still.at) } ?: return null
+        if (Geo.distanceM(stop.at!!, still.at) > 250) return null
+        return stop.takeIf { s -> s.departure?.let { now - it >= LEFT_BEHIND } == true }
+    }
+
+    /** Deutlich neben der Strecke dieses Busses? Ohne Linienverlauf zählt die Luftlinie zwischen den Halten, mit mehr Spielraum. */
+    private fun besideRoad(trip: CandidateTrip, fix: Fix): Boolean {
+        val route = trip.route?.takeIf { it.size >= 2 }
+        val line = route ?: trip.stops.mapNotNull { it.at }
+        if (line.size < 2) return false
+        val (d, length) = Polyline.distanceM(line, fix.at)
+        return d > fix.accuracyM + if (route != null) BESIDE_ROAD_M else maxOf(BESIDE_ROAD_M, length * 0.3)
     }
 
     /** Seit wann die eingecheckte Fahrt ununterbrochen vorn liegt, und die längste Strecke, die sie das schon tat. */
@@ -1108,6 +1982,14 @@ class Autopilot(
     /** Laut Ortung noch am Einstieg dieser Fahrt, oder nur ein Sprung weg davon? Dann wird sie auf keinem Weg eingecheckt. */
     private fun atBoard(trip: CandidateTrip, now: Instant): Boolean =
         trip.stops.getOrNull(trip.boardIndex)?.at?.let { whereabouts.at(it, now) in setOf(Whereabouts.At.Board, Whereabouts.At.Unclear) } == true
+
+    /** Vor der (echten) Abfahrt, oder erst frisch weg vom Halt in ihrer Abfahrtsminute. */
+    private fun beforeDep(trip: CandidateTrip, now: Instant): Boolean {
+        val dep = trip.stops[trip.boardIndex].departure ?: return false
+        val board = trip.stops[trip.boardIndex].at
+        val away = board == null || whereabouts.at(board, now) == Whereabouts.At.Away
+        return now < if (away) dep + 45.seconds else dep
+    }
 
     /**
      * Zwei Busse, dieselbe Minute, dieselben nächsten Halte: Bis sich ihre Wege trennen, ist man oft schon ausgestiegen.
@@ -1148,7 +2030,8 @@ class Autopilot(
             else open.firstOrNull()?.first?.trip?.takeIf { aboard }
         val closes = lead?.last?.arrival
         val tied = b.riding < 0.05 && b.finished.size >= 2 && b.finished[0].second < params.sure && b.finished[1].second > 0.2
-        val late = closes != null && now >= closes - 10.minutes
+        // Volle Punkte gibt es bis closes + 10 min; erst ab Ankunft (also 10 min vor Fristende) wird das Rennen sichtbar.
+        val late = closes != null && now >= closes
         val twins = twins(b, now)
         if (tied || late || twins) {
             askFor = s.askedAt
@@ -1217,6 +2100,10 @@ class Autopilot(
             "v" to fix.speedMs, "verdict" to verdict.name, "motion" to motion.current().name,
         )
         if (verdict == FixFilter.Verdict.Dropped) return emptyList()
+        if (fix.accuracyM <= 100f) {
+            pathTrail.addLast(fix)
+            while (fix.time - pathTrail.first().time > TRAIL) pathTrail.removeFirst()
+        }
         if (verdict == FixFilter.Verdict.MovementOnly) {
             // Ungenau, aber ein Lebenszeichen: zählt als Bewegung, entscheidet nichts.
             noteMoving(fix)
@@ -1253,10 +2140,13 @@ class Autopilot(
         val fits = timetable.stationsNear(fix.at).filter { Geo.distanceM(it.center, fix.at) <= it.radiusM + fix.accuracyM }
             .sortedBy { Geo.distanceM(it.center, fix.at) }
         val near = fits.firstOrNull()
+        val nearM = near?.let { Geo.distanceM(it.center, fix.at) } ?: 0.0
         // Passen zwei Orte, die weit auseinanderliegen (Hbf und Philharmonie), weiß die Ortung es nicht. Dann lieber
         // gar nichts sagen als den falschen Bahnhof, wie eine Anzeigetafel, die nur "Bitte Ansage beachten" zeigt.
         // Mehrere Haltestellen desselben Bahnhofs (Hbf, Hbf Bussteig 3) zählen als ein Ort.
-        val ambiguous = near != null && fits.any { Geo.distanceM(it.center, near.center) > SAME_PLACE_M }
+        // Ein Ort, der um mehr als die Ungenauigkeit weiter weg ist als der nächste, kommt nicht in Frage: Am Hauptbahnhof
+        // liegt in der Innenstadt immer noch eine U-Bahn-Station im Umkreis, und bisher blieb man dann nirgends.
+        val ambiguous = near != null && fits.any { Geo.distanceM(it.center, near.center) > SAME_PLACE_M && Geo.distanceM(it.center, fix.at) <= nearM + fix.accuracyM }
         // Und erst glauben, wenn zwei Ortungen hintereinander denselben Ort nennen: Eine einzelne WLAN-Ortung
         // springt in der Innenstadt gern mal eine Station weiter.
         val confirmed = near != null && !ambiguous && coarseCandidate?.let { Geo.distanceM(it.center, near.center) <= SAME_PLACE_M } == true
@@ -1334,7 +2224,7 @@ class Autopilot(
         val w = exitWatch?.takeIf { exitWatchFor == id } ?: ExitWatch(leg.trip.departure.onRoad).also { exitWatch = it; exitWatchFor = id }
         val before = w.check
         // Drei Zeichen in 40 s: Ein einzelnes Wackeln ist kein Gang.
-        val afoot = if (feltAt?.let { fix.time - it <= 1.minutes } == true) walks.count { it.first >= fix.time - 40.seconds } >= 3 && (lastStep == null || fix.time - lastStep!! <= 40.seconds) else null
+        val afoot = if (restless(fix.time)) null else if (feltAt?.let { fix.time - it <= 1.minutes } == true) walks.count { it.first >= fix.time - 40.seconds } >= 3 && (lastStep == null || fix.time - lastStep!! <= 40.seconds) else null
         val check = w.onFix(leg.trip, fix, leg.plannedExit?.stationId, afoot)
         if (check != null || before != null) Trace.event("exit.check", "at" to fix.time.toString(), "station" to (check ?: before)?.stop?.name,
             "p" to check?.probability, "reasons" to check?.reasons?.map { it.name }, "ended" to (check == null))
@@ -1405,7 +2295,7 @@ class Autopilot(
         val since = leg?.trip?.stops?.get(leg.trip.boardIndex)?.departure
         // Noch nicht eingecheckt: Dann ist alles offen, auch was gerade abgeschlagen aussieht.
         val early = leg == null || since != null && now - since < 10.minutes
-        val open = model.belief().current.groupBy { it.first.trip.departure.id }
+        val open = belief().current.groupBy { it.first.trip.departure.id }
             .map { (_, xs) -> xs.maxBy { it.second }.first.trip to xs.sumOf { it.second } }
             .filter { (t, p) -> t.departure.id !in rejected && p >= if (early) 1e-4 else 0.01 }.sortedByDescending { it.second }
         // Auch die, die schon draußen sind: Eine Minute mehr auf der Tafel, und der andere war der richtige.
@@ -1646,7 +2536,8 @@ class Autopilot(
     private suspend fun startUnderground(station: StationArea, lastInside: Fix, fix: Fix): List<AutopilotEffect>? {
         val board = timetable.departures(station, lastInside.time)
         val slow = (fix.speedMs?.toDouble() ?: 0.0) < 10.kmh
-        val trips = board.filter { !it.cancelled && it.time >= lastInside.time - 1.minutes && it.time <= fix.time }
+        // Busse fahren nicht durch Tunnel, in denen minutenlang keine Ortung kommt.
+        val trips = board.filter { !it.cancelled && it.product != "bus" && it.time >= lastInside.time - 1.minutes && it.time <= fix.time }
             .mapNotNull { timetable.trip(station, it) }
             .filter { t ->
                 // Noch an Bord: Der Zug ist laut Fahrplan gerade hier.
@@ -1715,8 +2606,13 @@ class Autopilot(
         // Ohne echten Linienverlauf ist die Luftlinie zwischen weit entfernten Halten ungenau: dann mehr Spielraum und
         // länger daneben, bevor wir einen eingecheckten Zug anzweifeln. Umbuchen soll nie aus einer Laune heraus passieren.
         val known = trip.route?.let { it.size >= 2 } == true
+        // Zwischen zwei Halten, die viele Kilometer auseinanderliegen, sagt die Luftlinie nichts über die Gleise.
+        if (params.keepFitting && !known && !trip.departure.onRoad && longLeg(trip, fix)) return null
         val tolerance = if (known) allowed else allowed * 1.5
-        offTrack = if (d > tolerance) offTrack + 1 else 0
+        if (d > tolerance) offTrack++ else {
+            offTrack = 0
+            if (farOff.first == trip.departure.id) farOff = "" to 0
+        }
         // Bus und Tram fahren bei Sperrungen Umleitung, oft ein Stück über die Strecke einer anderen Linie. Darum dort
         // erst nach gut einer Minute daneben zweifeln: Eine Baustelle macht noch keinen falschen Bus.
         val strikes = when {
@@ -1729,8 +2625,10 @@ class Autopilot(
         // Das Modell sieht die ganze Fahrt und ist sich sicher: Dann liegt eher die Streckenlinie daneben als der Zug.
         // Sonst korrigieren die Regeln und das Modell checkt gleich wieder ein, im Kreis, wie eine Weiche im Winter.
         if (modelDecides) {
-            val p = model.belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
-            if (p >= 0.9) {
+            val p = belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
+            // Zwischen fernen Halten ist die Luftlinie wertlos. Passt der ganze Weg weiter zur Bahn, bleibt sie.
+            val whole = if (known || trip.departure.onRoad || ownView?.let { fix.time - it.first <= 20.seconds } != true) 0.0 else lookShares[trip.departure.id] ?: 0.0
+            if (p >= 0.9 || whole >= 0.5) {
                 Trace.event("model.keeps", "line" to trip.departure.line, "model" to p, "distance" to d.toInt())
                 return null
             }
@@ -1749,7 +2647,21 @@ class Autopilot(
             .ifEmpty { aroundHere(fix, trip.departure.id) }
             .filter { f -> s.legs.none { it.trip.departure.id == f.departure.id } && couldBoard(s.leg, f, fix.time) }
         Trace.event("correct.candidates", "station" to station.name, "board" to board.size, "fits" to fits.map { it.departure.line + " " + it.departure.id })
-        if (fits.isEmpty()) return emptyList() // Nichts passt besser: weiter beobachten, beim nächsten Mal neu prüfen.
+        if (fits.isEmpty()) {
+            // Nie zwei Halte passiert, wiederholt kilometerweit neben der Strecke, Modell bei 0 % und kein Ersatz:
+            // Fehl-Check-in (z. B. Auto oder falscher Bus) zurücknehmen.
+            val modelP = belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
+            if (modelDecides && s.passed.size < 2 && d >= 1_500 && modelP < 0.01) {
+                val n = if (farOff.first == trip.departure.id) farOff.second + 1 else 1
+                farOff = trip.departure.id to n
+                if (n >= 2) {
+                    farOff = "" to 0
+                    Trace.event("wrongTrain.cancel", "line" to trip.departure.line, "id" to trip.departure.id, "distance" to d.toInt())
+                    return onWrongTrip(AutopilotInput.WrongTrip(fix.time, trip.departure.id))
+                }
+            }
+            return emptyList() // Nichts passt besser: weiter beobachten, beim nächsten Mal neu prüfen.
+        }
         correcting = s.leg
         follow = Follow(fits.map { it to 1.0 }).also { it.onFix(fix) }
         state = JourneyState.WhichTrain(s.legs, station, trip.departure.time, follow!!.ranked(), askedAt = fix.time)
@@ -1759,6 +2671,11 @@ class Autopilot(
         }
         return emptyList()
     }
+
+    /** Liegt [fix] zwischen zwei weit entfernten Halten von [trip]? Gemeint ist der Abschnitt mit dem kleinsten Umweg. */
+    private fun longLeg(trip: CandidateTrip, fix: Fix): Boolean =
+        trip.stops.drop(trip.boardIndex).mapNotNull { it.at }.zipWithNext().minByOrNull { (a, b) -> Geo.distanceM(a, fix.at) + Geo.distanceM(b, fix.at) - Geo.distanceM(a, b) }
+            ?.let { (a, b) -> Geo.distanceM(a, b) >= 15_000 } == true
 
     /** Reserve vom Einstieg: Fahrten, auf deren Strecke man ist und die laut Fahrplan gerade hier sein müssten. */
     private suspend fun fromReserve(fix: Fix): List<CandidateTrip> {
@@ -1792,8 +2709,11 @@ class Autopilot(
             // Zurück aus dem Tunnel: passt die Lage zum Fahrplan? Sonst fragen.
             state = s.copy(inTunnel = false)
             val expected = trip.expectedAt(fix.time)
-            if (expected != null && Geo.distanceM(expected, fix.at) > 3_000) {
-                val near = trip.ahead.filter { it.at != null }.sortedBy { Geo.distanceM(it.at!!, fix.at) }.take(3)
+            // Zwischen fernen Bahnhöfen ist der erwartete Ort nur geraten: Wer dort rollt, sitzt noch drin.
+            val guess = trip.route == null && !trip.departure.onRoad && m == Motion.InVehicle && longLeg(trip, fix)
+            if (expected != null && !guess && Geo.distanceM(expected, fix.at) > 3_000) {
+                // Der Einstieg ist nie der Ausstieg.
+                val near = trip.stops.drop(trip.boardIndex + 1).filter { it.at != null }.sortedBy { Geo.distanceM(it.at!!, fix.at) }.take(3)
                 state = JourneyState.WhichExit(s.legs, s.leg, near, askedAt = fix.time)
                 return emptyList()
             }
@@ -1822,7 +2742,8 @@ class Autopilot(
         }
         val dep = stop.departure ?: return emptyList()
         // Langer Halt, aber man sitzt noch drin: erst fragen, wenn der Zug laut Echtzeit weg sein müsste.
-        if (fix.time >= dep + 1.minutes && exitDeclined != stop.stationId) {
+        // Und nicht gleich bei der Einfahrt: Ein verspäteter Zug kommt erst nach seiner Abfahrtszeit an und hält trotzdem.
+        if (fix.time >= dep + 1.minutes && (exitSince!! <= dep + 30.seconds || fix.time - exitSince!! >= EXIT_ASK_AFTER) && exitDeclined != stop.stationId) {
             Trace.event("exit.ask", "station" to stop.name, "reason" to "slow at stop after its departure")
             askedHalt = stop
             askedHaltLeft = null
@@ -1885,6 +2806,10 @@ class Autopilot(
         if (s is JourneyState.Finished) return emptyList()
         if (now - started >= 12.hours) return finish(FinishReason.MaxDuration)
         if (now - lastMoving >= 2.hours) return finish(FinishReason.NoMovement)
+        if (state.missed?.let { now - it.askedAt >= MISSED_OPEN } == true) {
+            forgetMissed(now)
+            return emptyList()
+        }
 
         // Keine Ortung seit 90 s im Zug: Tunnel, dem Fahrplan folgen.
         if (s is JourneyState.OnTrain && !s.inTunnel && lastGood?.let { now - it.time >= 90.seconds } == true) {
@@ -1904,7 +2829,7 @@ class Autopilot(
             // ein Viertel. Also nach 7 min den wahrscheinlichsten Halt nehmen. Lieber gut geraten als Punkte verschenkt.
             if (likely != null && arrived != null && now >= arrived + 7.minutes) {
                 // Kein Schritt seit der Ankunft: Dann steht nur die Bahn, und die Frage hat sich erledigt.
-                if (!s.leg.trip.departure.onRoad && likely.stationId != s.leg.trip.last.stationId && !gotOff(s.leg, likely, now)) return onStillOnBoard(byUser = false)
+                if ((!s.leg.trip.departure.onRoad || feltAt?.let { now - it <= 1.minutes } == true) && likely.stationId != s.leg.trip.last.stationId && !gotOff(s.leg, likely, now)) return onStillOnBoard(byUser = false)
                 Trace.event("exit.auto", "station" to likely.name, "reason" to "no answer, 7 min after arrival")
                 return onExit(AutopilotInput.ConfirmExit(now, likely.stationId), guessed = true)
             }
@@ -1931,10 +2856,16 @@ class Autopilot(
     // ---------------------------------------------------------------- Tipps
 
     private suspend fun onPick(input: AutopilotInput.PickTrain): List<AutopilotEffect> {
+        state.missed?.let { m ->
+            val o = m.options.firstOrNull { it.trip.departure.id == input.departureId } ?: return emptyList()
+            missedUntil = input.time
+            Trace.event("missed.answer", "line" to o.trip.departure.line, "id" to o.trip.departure.id, "exit" to o.exit.name)
+            return bookRidden(state.legs, o.trip, o.exit, input.time)
+        }
         val s = state as? JourneyState.WhichTrain ?: return emptyList()
         val picked = s.options.firstOrNull { it.trip.departure.id == input.departureId } ?: return emptyList()
         // Erst nach der Ankunft beantwortet: gleich mit dem Halt, an dem man laut Modell ausgestiegen ist.
-        val b = model.belief()
+        val b = belief()
         val exit = b.finished.firstOrNull { it.first.trip.departure.id == input.departureId }?.first?.exitStop
         if (exit != null && offSince(picked.trip)) return bookRidden(s.legs, picked.trip, exit, input.time)
         // Selbst angetippt: Das ist Fakt, kein Vorbehalt.
@@ -2015,7 +2946,7 @@ class Autopilot(
         }
         val planned = destinationStationId?.let { id -> trip.ahead.firstOrNull { it.stationId == id } }
             ?: wrong?.plannedExit?.let { p -> trip.ahead.drop(1).firstOrNull { it.stationId == p.stationId } }
-        val p = model.belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
+        val p = belief().current.filter { it.first.trip.departure.id == trip.departure.id }.sumOf { it.second }
         state = JourneyState.OnTrain(legs, Leg(trip, plannedExit = planned), askWhereTo = planned == null && trip.ahead.size > 2, confidence = p)
         // Halte, die man seit der Abfahrt schon pünktlich passiert hat, zählen gleich mit.
         val since = trip.stops.getOrNull(trip.boardIndex)?.departure
@@ -2076,19 +3007,22 @@ class Autopilot(
         if (autoChange?.from == input.departureId) autoChange = null
         if (autoLeft?.id == input.departureId) autoLeft = null
         val (legs, effects) = correctExit(state.legs, input.departureId, input.stationId) ?: return emptyList()
+        // Der Mensch hat gesprochen: Dieser Ausstieg wandert nicht mehr.
+        userLeft = input.departureId
         if (autoExited?.first?.trip?.departure?.id == input.departureId) autoExited = null
         state = state.withLegs(legs)
         return effects
     }
 
-    /** [byUser]: selbst angetippt, also Fakt. [guessed]: Der Halt ist nur geschätzt. */
-    private fun onExit(input: AutopilotInput.ConfirmExit, byUser: Boolean = false, guessed: Boolean = false): List<AutopilotEffect> {
+    /** [byUser]: selbst angetippt, also Fakt. [guessed]: Der Halt ist nur geschätzt. [exact]: Der Halt steht fest, nicht mehr nachrücken. */
+    private fun onExit(input: AutopilotInput.ConfirmExit, byUser: Boolean = false, guessed: Boolean = false, exact: Boolean = false, rode: Boolean = false): List<AutopilotEffect> {
         val (legs, leg) = when (val s = state) {
             is JourneyState.WhichExit -> s.legs to s.leg
             is JourneyState.OnTrain -> s.legs to s.leg
             else -> return emptyList()
         }
-        val stop = input.stationId?.let { id -> leg.trip.stops.firstOrNull { it.stationId == id } } ?: leg.trip.last
+        val named = input.stationId?.let { id -> leg.trip.stops.firstOrNull { it.stationId == id } } ?: leg.trip.last
+        val stop = if (byUser || exact) named else betterExit(leg, named, input.time, rode)
         val done = legs + leg.copy(exit = stop, review = if (byUser) emptyList() else review(leg, stop, guessed))
         model.leave(leg.trip.departure.id, stop.stationId, input.time)
         leftFor[leg.trip.departure.id] = input.time
@@ -2171,9 +3105,62 @@ class Autopilot(
         /** So viele Konkurrenten bekommen höchstens frische Live-Zeiten. */
         private const val RIVALS = 3
         private const val SAME_PLACE_M = 300.0
+
+        /** So lange muss man nach einer verspäteten Ankunft am Halt stehen, bevor gefragt wird, ob man ausgestiegen ist. */
+        private val EXIT_ASK_AFTER = 90.seconds
+
+        /** So oft wird der ganze Weg neu gegen alle geladenen Fahrten gerechnet. */
+        private val LOOK_EVERY = 10.seconds
+        /** Unter diesem Anteil schließt der Blick zurück die Fahrt aus, oder wenn eine andere klar vorn liegt. */
+        private const val GAINSAID = 0.1
+        private const val GAINSAID_TOP = 0.55
+        private const val GAINSAID_RATIO = 1.8
+        private const val LOOK_SURE = 0.85
+        /** So klar muss eine andere Fahrt den Weg erklären, damit umgebucht wird. */
+        private const val LOOK_OTHER = 0.97
+        /** Für den Ausstieg reicht weniger: Dazu muss man ohnehin schon zu Fuß unterwegs sein. Nur Bus und Tram, ein Zug kriecht auch mal im Gehtempo. */
+        private const val LOOK_OUT = 0.65
+        private const val LOOK_TIMES = 3
+        /** Leise Frage nach der Fahrt ([MissedRide]): so viel je Fahrt, so viel zusammen, höchstens so viele, und wann. */
+        private const val MISSED_EACH = 0.08
+        private const val MISSED_ALL = 0.85
+        private const val MISSED_SHOWN = 0.55
+        /** Unter der Erde fahren mehrere Linien durch denselben Tunnel: Da muss das Modell sicherer sein als sonst. */
+        private const val TUBE_SURE = 0.85
+        private const val MISSED_MOST = 5
+        private val MISSED_AFTER = 2.minutes
+        private val MISSED_LATEST = 10.minutes
+        private val MISSED_OPEN = 15.minutes
+        private const val LOOK_ALONE = 0.97
+        /** Ab hier zählt eine Fahrt auch, wenn ihr Weg Umwege macht; siehe [heldAtStops]. */
+        private const val LOOK_STEADY = 0.99
+        /** Mehr Verspätung, von der die Tafel nichts weiß, glaubt der Blick zurück keiner Bahn. */
+        private val LOOK_LATEST = 10.minutes
+        /** Schlechter als so (im Mittel je Ortung) erklärt eine Fahrt den Weg nicht. */
+        private const val NO_FIT = 1.4
+        /** Kürzer steht kein Fahrzeug, wenn jemand aus- und in ein anderes einsteigt. */
+        private val CHANGE_TAKES = 35.seconds
+        /** So viel muss auch das Fahrtmodell der Fahrt noch geben. */
+        private const val LOOK_MODEL = 0.01
+        private val SWAP_REST = 5.minutes
+
+        /** So lange muss die Fahrt vom Halt weg sein, damit ein Handy, das noch dort ist, als ausgestiegen gilt. */
+        private val LEFT_BEHIND = 2.minutes
+
+        /** Weiter als so viele Meter neben seiner Strecke wird kein Bus eingecheckt. */
+        private const val BESIDE_ROAD_M = 200.0
+
+        /** So lange ohne genaue Ortung wird kein Bus eingecheckt. */
+        private val ROAD_BLIND = 90.seconds
+
+        /** Schneller als das (m/s) steigt niemand aus: Was dann wie Schritte aussieht, ist das Handy in der Hand. */
+        private const val NO_STEPS_ABOVE = 6f
+        private val RESTLESS_FOR = 6.minutes
         /** Zwei Züge gleichauf: jeder mindestens so viel, beide zusammen fast alles. */
         private const val TWIN_EACH = 0.25
         private val TRAIL = 2.hours
+        /** So lange nach dem Ausstieg darf er noch mitwandern. */
+        private val EXIT_FOLLOWS = 60.minutes
         private val THERE_LATE = 6.minutes
         private const val TWIN_BOTH = 0.8
         /** So lange gegangen, dann ist man draußen. Der Weg durch den Wagen zur Tür ist kürzer. */

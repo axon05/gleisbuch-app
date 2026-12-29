@@ -114,6 +114,14 @@ data class ModelParams(
     val haltFloorRoad: Double = 0.5,
     /** Umstieg in einen Zug, der nur weiterfährt wie der alte: so viel seltener als jeder andere Umstieg. */
     val sameWayShare: Double = 0.03,
+    /** Kein Umstieg, solange die eingecheckte Fahrt weiter genau zum Weg passt. Aus nur in Tests, die den Irrtum brauchen. */
+    val keepFitting: Boolean = true,
+
+    /** Der Blick zurück bucht einen Ausstieg unterwegs nur mit echten Schritten oder echtem Weg, nicht bei zitternder Ortung. */
+    val stepsProveExit: Boolean = true,
+
+    /** Fährt das Handy nach dem gebuchten Ausstieg im selben Fahrzeug weiter und hält später an, wandert der Ausstieg dorthin. */
+    val exitFollowsRide: Boolean = true,
     /** Angeblich ausgestiegen, aber keinen Schritt gegangen: So schlecht passt das je halber Minute. */
     val seatedFit: Double = 0.2,
     /** Als ausgefallen gemeldet: so viel seltener fährt der Zug doch. Kein Verbot, die Meldung ist manchmal falsch. */
@@ -122,6 +130,8 @@ data class ModelParams(
     val cancelledRiding: Double = 0.3,
     /** Schon beim Start des Autopiloten in Fahrt: Der Einstieg ist geraten, also so lange (s) erst einmal zusehen. */
     val hurryHoldS: Double = 120.0,
+    /** Es rollt ohne Ortung: so viel bleibt einem Bus oder einer Tram je zehn Sekunden. */
+    val darkRoad: Double = 0.8,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }

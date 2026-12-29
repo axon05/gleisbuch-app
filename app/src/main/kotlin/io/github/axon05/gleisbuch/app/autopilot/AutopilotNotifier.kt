@@ -53,6 +53,14 @@ class AutopilotNotifier(private val context: Context) {
             .setSilent(!alert)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(openApp())
+        // Leise Frage nach einer Fahrt, die vorbei ist: Linien als Knöpfe, ohne Ton. Mehr Auswahl gibt es in der App.
+        state.missed?.let { m ->
+            b.setContentTitle(context.getString(R.string.missed_title))
+            b.setContentText(m.options.joinToString(" · ") { "${lineLabel(it.trip.departure.line)} → ${it.exit.name}" })
+            m.options.take(2).forEachIndexed { i, o -> b.addAction(0, lineLabel(o.trip.departure.line), action(KIND_PICK, id = o.trip.departure.id, code = 40 + i)) }
+            b.addAction(0, context.getString(R.string.missed_none), action(KIND_OTHER))
+            return b.build()
+        }
         when (state) {
             is JourneyState.Waiting -> {
                 b.setContentTitle(context.getString(R.string.autopilot_waiting))

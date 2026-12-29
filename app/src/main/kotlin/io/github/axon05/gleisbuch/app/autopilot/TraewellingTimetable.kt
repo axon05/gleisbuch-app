@@ -33,7 +33,9 @@ class TraewellingTimetable @Inject constructor(
         area.forEach { stations[it.id] = it }
         val found = area.filter { Geo.distanceM(LatLon(it.latitude!!, it.longitude!!), p) <= radiusM }
             .sortedBy { Geo.distanceM(LatLon(it.latitude!!, it.longitude!!), p) }
-        return found.take(30).map { s -> StationArea(id = s.id, name = s.name, center = LatLon(s.latitude!!, s.longitude!!), radiusM = 250.0) }
+        // In der Stadt liegen zu viele Bushalte dazwischen: Bahnhöfe bleiben trotzdem dabei.
+        return (found.take(30) + found.drop(30).filter { it.rilIdentifier != null }.take(5))
+            .map { s -> StationArea(id = s.id, name = s.name, center = LatLon(s.latitude!!, s.longitude!!), radiusM = 250.0, rail = s.rilIdentifier != null) }
     }
 
     override suspend fun departures(station: StationArea, around: Instant): List<BoardDeparture> {

@@ -1,5 +1,6 @@
 package io.github.axon05.gleisbuch.app.ui.sync
 
+import io.github.axon05.gleisbuch.app.BuildConfig
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,7 +80,8 @@ fun SyncEdge(controller: AutopilotController) {
             value = android.os.SystemClock.elapsedRealtime()
         }
     }
-    val look = syncLook(health, sync, simulating, journey != null, now)
+    // Die Testversion simuliert nur das Buchen; ihre Leiste trägt schon eine eigene Farbe.
+    val look = syncLook(health, sync, simulating && !BuildConfig.TRIAL, journey != null, now)
     // Langsame Übergänge wie überall in der App: kein Blinken, ein Farbwechsel wie ein Signal, das umspringt.
     val color by animateColorAsState(look?.color ?: Color.Transparent, tween(900), label = "syncColor")
     val fill by animateFloatAsState(look?.fill ?: 0f, tween(700), label = "syncFill")

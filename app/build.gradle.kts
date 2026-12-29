@@ -38,6 +38,8 @@ android {
         buildConfigField("String", "CONTACT_MAIL", "\"${providers.gradleProperty("gleisbuchContactMail").get()}\"")
         // Testwerkzeuge per adb (Demo, Design, Simulation). Nur Debug und die Messfassung, nie in der Veröffentlichung.
         buildConfigField("boolean", "TOOLS", "false")
+        buildConfigField("boolean", "TRIAL", "false")
+        manifestPlaceholders["loginScheme"] = "gleisbuch"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,6 +57,13 @@ android {
             buildConfigField("boolean", "TOOLS", "true")
             // -Pbeside installiert die Debug-App neben der aus Google Play, mit eigenen Daten.
             if (project.hasProperty("beside")) applicationIdSuffix = ".debug"
+            // -Ptrial: "Gleisbuch Test" für echte Fahrten. Der Autopilot läuft mit, bucht aber nie etwas bei Träwelling.
+            if (project.hasProperty("trial")) {
+                applicationIdSuffix = ".test"
+                buildConfigField("boolean", "TRIAL", "true")
+                // Den Rücksprung der richtigen App nicht wegschnappen.
+                manifestPlaceholders["loginScheme"] = "gleisbuch-test"
+            }
         }
         release {
             isMinifyEnabled = true
@@ -82,6 +91,11 @@ android {
         }
     }
 
+    if (project.hasProperty("trial")) sourceSets.getByName("debug") {
+        res.directories += "src/trial/res"
+        kotlin.directories += "src/trial/kotlin"
+    }
+    if (project.hasProperty("trial")) sourceSets.getByName("testDebug").kotlin.directories += "src/trial/test/kotlin"
     if (project.hasProperty("measure")) sourceSets.getByName("measure") {
         kotlin.directories += "src/debug/kotlin"
         manifest.srcFile("src/debug/AndroidManifest.xml")
@@ -184,4 +198,9 @@ tasks.register<JavaExec>("autopilotTrainer") {
     mainClass = "io.github.axon05.gleisbuch.app.autopilot.trainer.TrainerKt"
     args(rootDir.absolutePath, (findProperty("rounds") ?: "").toString())
     javaLauncher = unitTest.flatMap { it.javaLauncher }
+}
+
+// Das Manifest der Testversion kommt zu dem der Debug-App dazu.
+if (project.hasProperty("trial")) androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) {
+    it.sources.manifests.addStaticManifestFile("src/trial/AndroidManifest.xml")
 }

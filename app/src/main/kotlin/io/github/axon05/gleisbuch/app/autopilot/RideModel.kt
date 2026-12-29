@@ -83,6 +83,12 @@ class RideModel(
     private var lastLoadAt: LatLon? = null
     private var lastRescue: Instant? = null
     private val tripCache = HashMap<String, CandidateTrip?>()
+
+    /** Wie sehr das Modell glaubt, dass es etwas Unbekanntes ist: ein Auto, ein Roller, ein Zug ohne Fahrplan. */
+    fun strangers(): Double = hyps.filter { it.stranger }.sumOf { it.w } / (hyps.sumOf { it.w }.takeIf { it > 0 } ?: 1.0)
+
+    /** Alle schon geladenen Fahrten, für den Blick zurück ([LookBack]). Lädt nichts nach. */
+    fun loaded(): List<CandidateTrip> = tripCache.values.filterNotNull().filter { it.departure.id !in banned }.distinctBy { it.departure.id }
     private val loadedFor = HashMap<String, Instant>()
     private var lastTraced: String? = null
     /** Warum eine Fahrt zur letzten Ortung passt oder nicht: Abstand, Streuung, Bewegung, zurückgeblieben. */
@@ -437,6 +443,11 @@ class RideModel(
         alight(from, t)
         leaveStranger(from, t)
         merge()
+        // Aufgeräumt wird sonst nur mit einer Ortung. Im Tunnel kommt keine, und die Möglichkeiten wüchsen ohne Ende.
+        if (hyps.size > params.maxHyps) {
+            hyps = hyps.sortedByDescending { it.w }.take(params.maxHyps).toMutableList()
+            normalize()
+        }
     }
 
     /**
@@ -589,7 +600,7 @@ class RideModel(
                 // Endhalt: Alle raus, aber erst, wenn man auch dort ist. Laut Uhr angekommen und laut Ortung noch im Stau
                 // heißt: verspätet. Ohne frische Ortung (Tunnel) oder nach 10 min gilt wieder die Uhr.
                 if (arr > to || (arr <= from && !last)) continue
-                if (last && to - arr < 10.minutes && farFrom(s, to, leg.trip.departure.onRoad)) continue
+                if (last && to - arr < 10.minutes && farFrom(leg, s, to)) continue
                 // Aussteigen kann nur, wer mitgefahren ist: Lag das Handy die ganze Zeit still, war es eine fremde Bahn.
                 if (!leg.trip.departure.onRoad && stayedPut(leg, to)) continue
                 val p = when {
@@ -618,12 +629,17 @@ class RideModel(
     }
 
     /** Sagt eine frische Ortung, dass man noch nicht an [stop] ist? */
-    private fun farFrom(stop: TripStop, now: Instant, onRoad: Boolean): Boolean {
+    private fun farFrom(leg: ModelLeg, stop: TripStop, now: Instant): Boolean {
         val f = recent.lastOrNull()?.takeIf { now - it.time <= 90.seconds } ?: return false
-        val away = Geo.distanceM(stop.at ?: return false, f.at)
+        val at = stop.at ?: return false
+        val away = Geo.distanceM(at, f.at)
+        val v = f.speedMs ?: 0f
         // Eben noch in voller Fahrt vor dem Halt gesehen: Dann ist man nicht da, nur weil die Minute um ist.
-        val rolling = now - f.time <= 20.seconds && (f.speedMs ?: 0f) > 4f && away > 60 + f.accuracyM
-        return rolling || away > (if (onRoad) 200 else 500) + f.accuracyM
+        val rolling = now - f.time <= 20.seconds && (v > 6f || v > 4f && away > 60 + f.accuracyM)
+        // Steht man deutlich näher an einem früheren Halt als am Endhalt, ist man noch nicht am Ziel.
+        val earlier = away > 60 + f.accuracyM && leg.trip.stops.drop(leg.trip.boardIndex + 1).dropLast(1)
+            .any { it.at != null && Geo.distanceM(it.at, at) > 60 && Geo.distanceM(it.at, f.at) + 30 < away }
+        return rolling || earlier || away > (if (leg.trip.departure.onRoad) 200 else 500) + f.accuracyM
     }
 
     /** Wie nah war man dem Halt um [time]? Beste Ortung von 3 min vorher bis 30 s danach. 1 = am Halt. */
@@ -646,6 +662,87 @@ class RideModel(
         loadedFor[key] = p.dep.time
         tripCache[key] = trip
         return trip
+    }
+
+    /** Fähren, die hier eben ablegten: Auf dem Wasser ist man langsam wie zu Fuß, darum stiege im Modell niemand ein. Aus der Tafel, ohne neue Anfrage. */
+    suspend fun loadFerries(fix: Fix) {
+        pending.values.filter { it.dep.product == "ferry" && it.dep.time in fix.time - 90.minutes..fix.time + 1.minutes && it.dep.id + "@" + it.station.id !in tripCache }.take(4).forEach { load(it) }
+    }
+
+    private var passingAt: Fix? = null
+    private var soughtRail = false
+
+    /** Was das Handy gespürt hat, für den Blick zurück. */
+    fun feltSince(since: Instant): List<Pair<Instant, Shake>> = felt.filter { it.first >= since }
+
+    /**
+     * Für den Blick zurück: die Bahnen laden, die eben hier hielten oder gleich weiterfahren, denn in einer davon kam man
+     * an. Und nach einem Tunnel die, die in der Zwischenzeit dort abfuhren, wo es dunkel wurde. Höchstens alle zwei Minuten
+     * oder an einem neuen Ort, und nur solange nichts eingecheckt ist; der Rest kommt aus dem Speicher.
+     */
+    suspend fun loadPassing(fix: Fix, before: Fix?) {
+        if (passingAt?.let { fix.time - it.time < 2.minutes && Geo.distanceM(it.at, fix.at) < 500 || fix.time - it.time < 30.seconds } == true) return
+        passingAt = fix
+        suspend fun take(at: LatLon, around: Instant, radius: Double, from: Instant, to: Instant, most: Int, rail: Boolean = false): Int =
+            runCatching { timetable.stationsNear(at, radius) }.getOrDefault(emptyList()).filter { !rail || it.rail }.take(4).flatMap { st ->
+                runCatching { timetable.departures(st, around) }.getOrDefault(emptyList())
+                    .filter { !it.onRoad && it.id !in banned && it.time in from..to }.map { Pending(st, it) }
+            }.distinctBy { it.dep.id }.sortedBy { (it.dep.time - around).absoluteValue }.take(most).count { load(it) != null }
+        val here = take(fix.at, fix.time, 500.0, fix.time - 8.minutes, fix.time + 10.minutes, 12)
+        val there = before?.takeIf { fix.time - it.time >= 1.minutes }?.let { take(it.at, it.time + 3.minutes, 500.0, it.time - 1.minutes, fix.time, 16) } ?: 0
+        val ends = loadEnding(fix)
+        Trace.event("model.passing", "here" to here, "there" to there, "ending" to ends)
+    }
+
+    private val askedEnds = HashSet<Long>()
+
+    /** Halte, an denen schon gezielt nach der nächsten Fahrt gesucht wurde. */
+    private val askedChange = HashSet<Pair<Long, Long>>()
+
+    /**
+     * An [stop] stieg man wohl gegen [at] um, und keine geladene Fahrt passt: Was dort um diese Zeit abfuhr, wird geholt,
+     * auch Busse. Je Halt nur einmal, und nur die zehn nächsten Abfahrten. true: Es kam etwas dazu.
+     */
+    suspend fun loadChange(stop: TripStop, at: Instant): Boolean {
+        if (stop.at == null || !askedChange.add(stop.stationId to at.epochSeconds / 600)) return false
+        // Der nächste Bus fährt oft gegenüber ab, an einem Steig mit eigener Nummer.
+        val around = runCatching { timetable.stationsNear(stop.at, 250.0) }.getOrDefault(emptyList()).take(3).ifEmpty { listOf(StationArea(stop.stationId, stop.name, stop.at)) }
+        val got = around.flatMap { st -> runCatching { timetable.departures(st, at) }.getOrDefault(emptyList()).map { Pending(st, it) } }
+            .filter { it.dep.id !in banned && it.dep.time in at - 15.minutes..at + 6.minutes && !it.dep.cancelled }.distinctBy { it.dep.id }
+            .sortedBy { (it.dep.time - at).absoluteValue }.take(10).count { load(it) != null }
+        Trace.event("model.loadChange", "stop" to stop.name, "loaded" to got)
+        return got > 0
+    }
+
+    /**
+     * An der Endstation steht die Bahn, mit der man ankam, nicht auf der Tafel: Sie fährt ja nicht mehr ab. Wohl aber
+     * steht sie am Halt davor. Den kennen wir aus den Fahrten, die hier beginnen: Es ist ihr zweiter. Je Halt einmal.
+     */
+    suspend fun loadEnding(fix: Fix, ferries: Boolean = false): Int {
+        val back = if (ferries) 60.minutes else 14.minutes
+        return loaded().filter { t -> (if (ferries) t.departure.product == "ferry" else !t.departure.onRoad) && t.stops.size >= 2 && t.stops[0].at?.let { Geo.distanceM(it, fix.at) <= 500 } == true }
+            .map { it.stops[1] }.distinctBy { it.stationId }.filter { it.at != null && it.stationId !in askedEnds }.take(2).sumOf { s ->
+                askedEnds += s.stationId
+                val st = StationArea(s.stationId, s.name, s.at!!)
+                runCatching { timetable.departures(st, fix.time - back / 2) }.getOrDefault(emptyList())
+                    .filter { (if (ferries) it.product == "ferry" else !it.onRoad) && it.id !in banned && it.time in fix.time - back..fix.time }
+                    .sortedByDescending { it.time }.take(5).count { load(Pending(st, it)) != null }
+            }
+    }
+
+    /**
+     * Erst in voller Fahrt gestartet: Der Bahnhof liegt schon ein paar Kilometer zurück, und rundherum stehen nur
+     * Bushalte. Einmal je Reise die Bahnhöfe der Gegend fragen, was dort eben abfuhr.
+     */
+    suspend fun seekRail(fix: Fix) {
+        if (soughtRail) return
+        soughtRail = true
+        val stations = runCatching { timetable.stationsNear(fix.at, 3_000.0) }.getOrDefault(emptyList()).filter { it.rail }.take(3)
+        val gone = stations.flatMap { st ->
+            runCatching { timetable.departures(st, fix.time) }.getOrDefault(emptyList())
+                .filter { !it.onRoad && it.id !in banned && it.time in fix.time - 8.minutes..fix.time + 1.minutes }.map { Pending(st, it) }
+        }.distinctBy { it.dep.id }.sortedByDescending { it.dep.time }.take(16).count { load(it) != null }
+        Trace.event("model.seekRail", "stations" to stations.map { it.name }, "loaded" to gone)
     }
 
     // ---------------------------------------------------------------- Ortungen
@@ -895,8 +992,9 @@ class RideModel(
         // fährt aber erst um die Ecke: Spielraum mit der Länge des Abschnitts, wie in [routeDistance]. Gerade Straßen
         // gibt es in Essen schließlich auch nur auf dem Stadtplan.
         val sigma = spread(leg, fix)
+        val moves = moved(leg, fix, slack, step)
         // Lage gegen Luftlinie: schwach, 30 s sind ein Beweis. Bewegung gegen Fahrplan: stärker, 10 s sind einer.
-        var l = params.detour + (1 - params.detour) * Math.pow(gauss(best, sigma), weight) * Math.pow(moved(leg, fix, slack, step).let { if (halted(leg, fix)) max(it, params.haltedFit) else it }, minOf(1.0, 3 * weight))
+        var l = params.detour + (1 - params.detour) * Math.pow(gauss(best, sigma), weight) * Math.pow(moves.let { if (halted(leg, fix)) max(it, params.haltedFit) else it }, minOf(1.0, 3 * weight))
         val v = fix.speedMs?.toDouble()
         val top = maxSpeed(leg.trip.departure.product)
         if (v != null && fix.accuracyM <= 50f && v > top) l *= exp(-(v - top) / params.topDecay)
@@ -916,7 +1014,7 @@ class RideModel(
                 detail[leg.key + "!"] = "left behind: tram ${gone.toInt()} m on, me ${here.toInt()} m from board"
             }
         }
-        detail[leg.key] = "d=${best.toInt()} sigma=${sigma.toInt()} late=${leg.late.inWholeSeconds} moved=${"%.3f".format(moved(leg, fix, slack, step))}" +
+        detail[leg.key] = "d=${best.toInt()} sigma=${sigma.toInt()} late=${leg.late.inWholeSeconds} moved=${"%.3f".format(moves)}" +
             (v?.let { " v=${"%.1f".format(it)}/${top.toInt()}" } ?: "") + (detail[leg.key + "!"]?.let { " $it" } ?: "") + " l=${"%.2e".format(l)}"
         return l
     }
@@ -1338,6 +1436,8 @@ class RideModel(
     fun rolledIn(window: Duration, now: Instant): Duration =
         (shakes.count { it.shake == Shake.Rolling && now - it.time <= window } * ShakeWindows.SECONDS).seconds
 
+    private var darkRolls = 0
+
     /** Jede Möglichkeit muss auch erklären, was das Handy gespürt hat (siehe [MotionFit]). */
     private fun onShake(input: AutopilotInput.Shaking) {
         feelTurn(input)
@@ -1353,6 +1453,11 @@ class RideModel(
         val rolling = hyps.maxBy { it.w }.let { h -> !h.stranger && h.current?.let { MotionFit.past(it, input.time) } == true }
         // Ohne Ortung sammelte „irgendetwas anderes“ im Tunnel mit jedem Rollen Punkte, die eigene Fahrt nach sechs Minuten keine mehr.
         val blind = recent.lastOrNull { it.accuracyM <= 150f }?.let { input.time - it.time >= BLIND_AFTER } == true
+        // Es rollt, aber die Ortung schweigt: Das kennt man aus dem Tunnel, nicht aus dem Bus. Nur eine Weile, denn auch
+        // ein Handy im Rucksack verliert mal den Empfang.
+        val unseen = recent.lastOrNull { it.accuracyM <= 60f }?.let { input.time - it.time >= DARK_AFTER } == true
+        if (!unseen) darkRolls = 0 else if (input.shake == Shake.Rolling) darkRolls++
+        val dim = if (unseen && input.shake == Shake.Rolling && darkRolls <= DARK_ROLLS) params.darkRoad else 1.0
         for (h in hyps) {
             val leg = h.legs.lastOrNull()
             val fit = h.fit
@@ -1360,6 +1465,7 @@ class RideModel(
             // zählt sie wie jede andere Fahrt, sonst gewänne ein Nachbarzug allein dadurch, dass er später gefunden wurde.
             val found = !rolling && h.riding && leg != null && fit == null && MotionFit.early(leg, input.time)
             h.w *= if (h.stranger && blind) foot else if (h.stranger || found) MotionFit.inStranger(input.shake, params.shakeTemper) else if (leg == null || fit == null || (rolling && h.riding && leg.late > 1.minutes)) foot else fit.explain(leg, input.time, input.shake, params.shakeTemper)
+            if (h.riding && leg?.trip?.departure?.onRoad == true) h.w *= dim
         }
         normalize()
         Trace.event("model.shake", "at" to input.time.toString(), "shake" to input.shake.name, "riding" to belief().riding)
@@ -1467,6 +1573,8 @@ class RideModel(
         private const val FLOOR = 1e-12
         /** So lange ohne Ortung heißt unter der Erde, und so lange gilt die letzte noch als Standort. */
         private val BLIND_AFTER = 90.seconds
+        private val DARK_AFTER = 40.seconds
+        private const val DARK_ROLLS = 8
         private val BLIND_UP_TO = 20.minutes
         /** Ein Umstieg im Dunkeln ist seltener als eine Fahrt ohne. */
         private const val CHANGE_COST = 0.2

@@ -320,4 +320,157 @@ class ExitAndProgressTest {
         assertTrue(asked.size >= 3, "asked at $asked")
         assertTrue(asked.zipWithNext().all { (a, b) -> b - a >= 30.seconds }, "too often: $asked")
     }
+
+    @Test
+    fun `close stops do not keep ExitWatch stuck on the previous stop after one fast fix`() {
+        // Zwei Halte 170 m auseinander: Nach einer schnellen Ortung dazwischen muss ExitWatch auf den neuen Halt wechseln.
+        val nearStops = listOf(
+            TestWorld.Station(200L, "Halt 1", LatLon(50.90, 6.90)),
+            TestWorld.Station(201L, "Halt 2", north(LatLon(50.90, 6.90), 500.0)),
+            TestWorld.Station(202L, "Halt 3", north(LatLon(50.90, 6.90), 670.0)),
+            TestWorld.Station(203L, "Halt 4", north(LatLon(50.90, 6.90), 1100.0)),
+        )
+        val nearTrip = CandidateTrip(
+            BoardDeparture("near", "812", w.at(10), product = "bus"),
+            nearStops.mapIndexed { i, s -> TripStop(s.id, s.name, s.at, arrivalPlanned = if (i == 0) null else w.at(10 + i), departurePlanned = if (i == 3) null else w.at(10 + i)) },
+            0, nearStops.map { it.at },
+        )
+        val watch = ExitWatch(onRoad = true)
+        watch.onFix(nearTrip, Fix(north(nearStops[0].at, 200.0), w.at(10, 30), 10f, 8f))
+        watch.onFix(nearTrip, Fix(nearStops[1].at, w.at(11, 0), 10f, 0f))
+        // Einzige schnelle Ortung zwischen Halt 2 und Halt 3, noch unter 150 m von Halt 2 entfernt.
+        watch.onFix(nearTrip, Fix(north(nearStops[1].at, 75.0), w.at(11, 18), 10f, 5.2f))
+        // Langsam an Halt 3 angekommen und dort weggegangen.
+        watch.onFix(nearTrip, Fix(nearStops[2].at, w.at(11, 36), 10f, 1.5f), afoot = true)
+        val check = watch.onFix(nearTrip, Fix(north(nearStops[2].at, 20.0), w.at(11, 52), 10f, 1.3f), afoot = true)
+        assertEquals("Halt 3", check?.stop?.name)
+    }
+
+    @Test
+    fun `steppedOffAt does not jump back to the previous stop when the bus slowed without a standstill fix`() = runBlocking {
+        // An Halt B kurz gestanden (v=0), dann schnell nach Halt C gefahren, dort bei v=1,4 m/s ausgestiegen und losgegangen.
+        val pilot = Autopilot(timetable, w.t0, modelDecides = true)
+        val rideFixes = track(stops[0].at, w.at(5), stops[0].at to 5.minutes, stops[1].at to 40.seconds, stops[1].at to 20.seconds) + listOf(
+            Fix(north(stops[1].at, 160.0), w.at(11, 20), 9f, 7.5f),
+            Fix(stops[2].at, w.at(11, 40), 9f, 1.4f),
+            Fix(north(stops[2].at, 12.0), w.at(11, 55), 9f, 1.1f),
+            Fix(north(stops[2].at, 32.0), w.at(12, 10), 9f, 1.4f),
+            Fix(north(stops[2].at, 55.0), w.at(12, 25), 9f, 1.3f),
+            Fix(north(stops[2].at, 78.0), w.at(12, 40), 9f, 1.3f),
+        )
+        val walkFrom = w.at(11, 58)
+        for (f in rideFixes) {
+            val walking = f.time >= walkFrom
+            pilot.handle(AutopilotInput.Shaking(f.time, if (walking) Shake.Walking else Shake.Rolling))
+            if (walking) {
+                pilot.handle(AutopilotInput.Steps(f.time - 5.seconds))
+                pilot.handle(AutopilotInput.Steps(f.time))
+            }
+            if (pilot.handle(AutopilotInput.Position(f)).any { it is AutopilotEffect.CheckIn }) {
+                pilot.handle(AutopilotInput.CheckedIn(f.time, "bus", 7))
+            }
+        }
+        assertEquals("Halt C", pilot.state.legs.single().exit?.name)
+    }
+
+    @Test
+    fun `delayed bus arriving at penultimate stop near terminus does not force terminus exit`() = runBlocking {
+        // Vorletzter Halt liegt 175 m vor dem Endhalt. Bus kommt 1 min zu spät am vorletzten Halt an, Fahrgast steigt dort aus.
+        val nearWorld = TestWorld()
+        val s = listOf(
+            TestWorld.Station(300L, "Start", LatLon(50.90, 6.90)),
+            TestWorld.Station(301L, "Mitte", north(LatLon(50.90, 6.90), 500.0)),
+            TestWorld.Station(302L, "Vorletzter", north(LatLon(50.90, 6.90), 900.0)),
+            TestWorld.Station(303L, "Endhalt", north(LatLon(50.90, 6.90), 1075.0)),
+        )
+        nearWorld.stations += s
+        nearWorld.run("b1", "561", TestWorld.Call(s[0], null, 10), TestWorld.Call(s[1], 11, 11), TestWorld.Call(s[2], 12, 12), TestWorld.Call(s[3], 13, null))
+        val busTable = object : Timetable by nearWorld.timetable {
+            override suspend fun departures(station: StationArea, around: Instant) = nearWorld.timetable.departures(station, around).map { it.copy(product = "bus") }
+        }
+        val pilot = Autopilot(busTable, nearWorld.t0, modelDecides = true)
+        val fixes = track(s[0].at, nearWorld.at(5), s[0].at to 5.minutes, s[1].at to 90.seconds, s[1].at to 30.seconds, north(s[2].at, -30.0) to 60.seconds) + listOf(
+            // Langsam an Vorletzter angekommen (13:05 -> Endhalt wäre laut Fahrplan schon da!), dann zu Fuß weg.
+            Fix(north(s[2].at, -15.0), nearWorld.at(13, 5), 6f, 3.3f),
+            Fix(s[2].at, nearWorld.at(13, 15), 6f, 0.5f),
+            Fix(north(s[2].at, 15.0), nearWorld.at(13, 30), 6f, 1.3f),
+            Fix(north(s[2].at, 35.0), nearWorld.at(13, 45), 6f, 1.3f),
+            Fix(north(s[2].at, 55.0), nearWorld.at(14, 0), 6f, 1.3f),
+            Fix(north(s[2].at, 75.0), nearWorld.at(14, 15), 6f, 1.3f),
+        )
+        for (f in fixes) {
+            val walk = f.time >= nearWorld.at(13, 15)
+            pilot.handle(AutopilotInput.Shaking(f.time, if (walk) Shake.Walking else Shake.Rolling))
+            if (walk) {
+                pilot.handle(AutopilotInput.Steps(f.time - 5.seconds))
+                pilot.handle(AutopilotInput.Steps(f.time))
+            }
+            if (pilot.handle(AutopilotInput.Position(f)).any { it is AutopilotEffect.CheckIn }) {
+                pilot.handle(AutopilotInput.CheckedIn(f.time, "b1", 1))
+            }
+        }
+        assertEquals("Vorletzter", pilot.state.legs.single().exit?.name)
+    }
+
+    @Test
+    fun `transfer exit picks the boarding stop of the next leg rather than an earlier stop within 400 m`() = runBlocking {
+        // Halt B liegt 250 m vor Halt C; die zweite Linie fährt an Halt C ab -> Ausstieg der ersten Linie muss Halt C sein, nicht Halt B.
+        val tWorld = TestWorld()
+        val a = TestWorld.Station(400L, "Halt A", LatLon(50.90, 6.90))
+        val b = TestWorld.Station(401L, "Halt B", north(a.at, 500.0))
+        val c = TestWorld.Station(402L, "Halt C", north(a.at, 750.0))
+        val d = TestWorld.Station(403L, "Halt D", north(a.at, 1300.0))
+        val e1 = TestWorld.Station(404L, "Ost 1", LatLon(c.at.lat, c.at.lon + 0.006))
+        val e2 = TestWorld.Station(405L, "Ost 2", LatLon(c.at.lat, c.at.lon + 0.012))
+        tWorld.stations += listOf(a, b, c, d, e1, e2)
+        tWorld.run("leg1", "10", TestWorld.Call(a, null, 10), TestWorld.Call(b, 11, 11), TestWorld.Call(c, 12, 12), TestWorld.Call(d, 14, null))
+        tWorld.run("leg2", "20", TestWorld.Call(c, null, 14), TestWorld.Call(e1, 15, 15), TestWorld.Call(e2, 16, null))
+        val busTable = object : Timetable by tWorld.timetable {
+            override suspend fun departures(station: StationArea, around: Instant) = tWorld.timetable.departures(station, around).map { it.copy(product = "bus") }
+        }
+        val pilot = Autopilot(busTable, tWorld.t0, modelDecides = true)
+        val fixes = track(a.at, tWorld.at(5), a.at to 5.minutes, b.at to 50.seconds, b.at to 10.seconds, c.at to 50.seconds, c.at to 130.seconds, e1.at to 55.seconds, e1.at to 5.seconds, e2.at to 55.seconds, e2.at to 60.seconds)
+        var status = 1L
+        for (f in fixes) {
+            val changing = f.time in tWorld.at(12)..tWorld.at(13, 50)
+            pilot.handle(AutopilotInput.Shaking(f.time, if (changing) Shake.Walking else Shake.Rolling))
+            if (changing) pilot.handle(AutopilotInput.Steps(f.time))
+            for (eff in pilot.handle(AutopilotInput.Position(f))) {
+                if (eff is AutopilotEffect.CheckIn) pilot.handle(AutopilotInput.CheckedIn(f.time, eff.trip.departure.id, status++))
+            }
+        }
+        assertEquals("Halt C", pilot.state.legs.first().exit?.name)
+    }
+
+    @Test
+    fun `provisional check-in is cancelled after driving far off-route without passing two stops`() = runBlocking {
+        // Bus fährt nach Norden, Handy biegt nach Halt 1 (nur 1 Halt passiert) weit nach Osten ab (z. B. Auto): Check-in löschen.
+        val cWorld = TestWorld()
+        val s = (0..9).map { TestWorld.Station(500L + it, "Nord $it", north(LatLon(50.90, 6.90), it * 500.0)) }
+        cWorld.stations += s
+        cWorld.run("b1", "815", *s.mapIndexed { i, st -> TestWorld.Call(st, if (i == 0) null else 10 + i, if (i == 9) null else 10 + i) }.toTypedArray())
+        val busTable = object : Timetable by cWorld.timetable {
+            override suspend fun departures(station: StationArea, around: Instant) = cWorld.timetable.departures(station, around).map { it.copy(product = "bus") }
+            override suspend fun trip(station: StationArea, departure: BoardDeparture) = cWorld.timetable.trip(station, departure)?.copy(route = s.map { it.at })
+        }
+        val pilot = Autopilot(busTable, cWorld.t0, modelDecides = true)
+        fun east(p: LatLon, m: Double) = LatLon(p.lat, p.lon + m / 70_200.0)
+        val turn = north(s[0].at, 750.0)
+        val fixes = track(s[0].at, cWorld.at(5), s[0].at to 5.minutes, s[1].at to 55.seconds, s[1].at to 5.seconds, turn to 30.seconds,
+            east(turn, 2_500.0) to 150.seconds, east(turn, 5_500.0) to 180.seconds)
+        val deleted = mutableListOf<Long>()
+        var checkedIn = false
+        for (f in fixes) {
+            for (eff in pilot.handle(AutopilotInput.Position(f))) {
+                if (eff is AutopilotEffect.CheckIn) {
+                    checkedIn = true
+                    pilot.handle(AutopilotInput.CheckedIn(f.time, eff.trip.departure.id, 99L))
+                }
+                if (eff is AutopilotEffect.DeleteStatus) deleted += eff.statusId
+            }
+        }
+        assertTrue(checkedIn, "expected provisional check-in before turning off-route")
+        assertEquals(listOf(99L), deleted)
+        assertTrue(pilot.state.legs.isEmpty())
+    }
 }

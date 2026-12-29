@@ -3,6 +3,7 @@ package io.github.axon05.gleisbuch.app.autopilot
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
+import io.github.axon05.gleisbuch.app.BuildConfig
 import io.github.axon05.gleisbuch.app.data.DebugLog
 import java.io.File
 import java.util.concurrent.Executors
@@ -41,7 +42,7 @@ object TraceSink {
 
     private fun newFile(dir: File): File {
         dir.mkdirs()
-        dir.listFiles()?.sortedByDescending { it.name }?.drop(9)?.forEach { it.delete() }
+        dir.listFiles()?.sortedByDescending { it.name }?.drop(if (BuildConfig.TRIAL) 300 else 9)?.forEach { it.delete() }
         return File(dir, "trace-${System.currentTimeMillis()}.jsonl")
     }
 

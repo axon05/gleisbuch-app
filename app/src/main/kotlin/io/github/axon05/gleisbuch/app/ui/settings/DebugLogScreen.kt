@@ -88,8 +88,12 @@ fun DebugLogScreen(onBack: () -> Unit) {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "Gleisbuch debug log")
-                            // Teilen-Dialoge vertragen keine Megabytes; die letzten 200 kB reichen zum Fehlersuchen.
-                            putExtra(Intent.EXTRA_TEXT, DebugLog.export().takeLast(200_000))
+                            // Als Datei und damit ganz: Als Text schneiden Messenger und Notiz-Apps mitten in der Zeile ab.
+                            val file = java.io.File(context.cacheDir, "logs/gleisbuch-log.txt").apply { parentFile?.mkdirs(); writeText(DebugLog.export()) }
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.logs", file)
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri("Gleisbuch log", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         context.startActivity(Intent.createChooser(send, null))
                     }) { Icon(Icons.Filled.Share, stringResource(R.string.debug_log_share)) }

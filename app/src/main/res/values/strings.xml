@@ -750,6 +750,10 @@
     <string name="review_text_open">You’re checked in to %s. If you change it, Träwelling recalculates the points.</string>
     <string name="review_current">Current entry</string>
     <string name="review_note">Got off at %s? It was close.</string>
+    <string name="missed_title">Which line was it?</string>
+    <string name="missed_text">Several lines fit your ride. Tap yours and I’ll check you in.</string>
+    <string name="missed_from">from %1$s, %2$s</string>
+    <string name="missed_none">None of these</string>
     <string name="review_was">It was %s</string>
     <string name="ride_about_time">approx.</string>
     <string name="ride_until_next">min to %1$s, %2$s</string>

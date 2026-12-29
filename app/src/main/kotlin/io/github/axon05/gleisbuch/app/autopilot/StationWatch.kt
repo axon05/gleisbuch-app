@@ -8,7 +8,7 @@ import kotlin.time.Instant
  * Bereich eines Bahnhofs. Bis die OSM-Bahnsteige da sind, ein Kreis um die Bahnhofsmitte:
  * 300 m decken die meisten Bahnhöfe samt Bahnsteigende ab, ohne bis in den nächsten Ort zu reichen.
  */
-data class StationArea(val id: Long, val name: String, val center: LatLon, val radiusM: Double = 300.0) {
+data class StationArea(val id: Long, val name: String, val center: LatLon, val radiusM: Double = 300.0, /** Ein Bahnhof der Eisenbahn, soweit bekannt. */ val rail: Boolean = false) {
     fun contains(p: LatLon) = Geo.distanceM(center, p) <= radiusM
 }
 

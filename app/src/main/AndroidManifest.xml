@@ -67,7 +67,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="gleisbuch" android:host="traewelling" />
+                <data android:scheme="${loginScheme}" android:host="traewelling" />
             </intent-filter>
         </activity>
 
@@ -117,6 +117,10 @@
             android:exported="false"
             tools:node="merge">
             <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />
+        </provider>
+        <!-- Nur für das Teilen des Fehlerprotokolls als Datei. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.logs" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/log_paths" />
         </provider>
     </application>
 </manifest>

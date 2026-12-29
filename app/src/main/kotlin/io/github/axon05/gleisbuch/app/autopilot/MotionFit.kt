@@ -29,7 +29,9 @@ class ShakeWindows(private val standBelow: Double = 0.12, private val rideAbove:
         } else null
         slot = now
         when {
-            sample.vibration >= walkAbove -> seen[Shake.Walking.ordinal]++
+            sample.strides(walkAbove) -> seen[Shake.Walking.ordinal]++
+            // Stark, aber ohne Takt: Hand oder Ruckeln. Das sagt weder gehen noch fahren.
+            sample.vibration >= walkAbove -> Unit
             sample.vibration > rideAbove -> seen[Shake.Rolling.ordinal]++
             sample.vibration < standBelow -> seen[Shake.Still.ordinal]++
         }

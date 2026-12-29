@@ -1,5 +1,6 @@
 package io.github.axon05.gleisbuch.app.data
 
+import io.github.axon05.gleisbuch.app.BuildConfig
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.http.HttpMethod
 
@@ -10,7 +11,18 @@ import io.ktor.http.HttpMethod
  * niemand denkt, nicht durchrutscht. Wie ein Sperrsignal: Wer drüberfährt, kommt nicht weit.
  */
 object SimulationGuard {
-    @Volatile var active: Boolean = false
+    /** In der Testversion von Anfang an und für immer: Sie schreibt nie etwas zu Träwelling. */
+    @Volatile var active: Boolean = BuildConfig.TRIAL
+        set(value) { field = value || BuildConfig.TRIAL }
+
+    /** Nur in der Testversion: nimmt Check-ins auf dem Handy an, statt sie abzulehnen. */
+    @Volatile var local: LocalTraewelling? = null
+}
+
+/** Ein Träwelling auf dem Handy. Es sieht jede Anfrage zuerst und darf selbst nur lesend nach draußen. */
+interface LocalTraewelling {
+    fun takes(method: String, path: String): Boolean
+    val interceptor: okhttp3.Interceptor
 }
 
 class SimulationBlockedException(method: String, path: String) :
@@ -19,7 +31,7 @@ class SimulationBlockedException(method: String, path: String) :
 /** Hält im Simulationsmodus jede Anfrage außer GET an, bevor sie das Gerät verlässt. */
 val SimulationBlock = createClientPlugin("SimulationBlock") {
     onRequest { request, _ ->
-        if (SimulationGuard.active && request.method != HttpMethod.Get) {
+        if (SimulationGuard.active && request.method != HttpMethod.Get && SimulationGuard.local?.takes(request.method.value, request.url.build().encodedPath) != true) {
             DebugLog.w("simulation", "blocked ${request.method.value} ${request.url.build().encodedPath}")
             throw SimulationBlockedException(request.method.value, request.url.build().encodedPath)
         }

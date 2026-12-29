@@ -26,7 +26,7 @@ data class BoardDeparture(
      * Fährt im Straßenverkehr oder hält nur bei Bedarf (Bus, Tram, Fähre, Rufbus): Dann sagt Anhalten nichts über
      * Halte (rote Ampel, Stau) und Durchfahren nichts über die Linie (Bedarfshalt, niemand drückt).
      */
-    val onRoad: Boolean get() = product in ROAD_PRODUCTS
+    val onRoad: Boolean = product in ROAD_PRODUCTS
 
     /**
      * Schlüssel für den Abgleich mit einer geplanten Verbindung: Linie und planmäßige Abfahrtsminute.

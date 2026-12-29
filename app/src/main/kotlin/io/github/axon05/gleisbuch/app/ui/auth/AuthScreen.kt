@@ -135,7 +135,9 @@ private fun AuthPage(viewModel: AuthViewModel, settings: SettingsViewModel, onBa
             // Custom Tab statt WebView: Die Anmeldedaten tippt man bei Träwelling im echten Browser, nicht bei uns.
             val tint = CustomTabColorSchemeParams.Builder().setToolbarColor(colors.background.toArgb()).build()
             try {
-                CustomTabsIntent.Builder().setShowTitle(true).setDefaultColorSchemeParams(tint).build().launchUrl(context, Uri.parse(url))
+                // Testversion: Ein eigenes Fenster, denn der Rücksprung aus dem Browser landete in der richtigen App.
+                if (io.github.axon05.gleisbuch.app.BuildConfig.TRIAL) context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).setClassName(context, "app.gleisbuch.messung.Anmeldefenster"))
+                else CustomTabsIntent.Builder().setShowTitle(true).setDefaultColorSchemeParams(tint).build().launchUrl(context, Uri.parse(url))
             } catch (_: ActivityNotFoundException) {
                 stuck = R.string.auth_no_browser
             }

@@ -120,6 +120,15 @@ class ExitWatch(private val onRoad: Boolean) {
         val walking = pacing && afoot != false
         walkedFor = if (walking) walkedFor + dt else 0.0
         val fast = lastFast ?: return null // Noch gar nicht gefahren: Dann kann man auch nicht aussteigen.
+        // Nach einem Halt noch einmal gefahren und nun an einem späteren Halt langsam: nicht am alten Halt hängen bleiben.
+        open?.takeIf { fast.time > it.since && v <= SLOW }?.let { old ->
+            val next = stopNear(trip, fix.at, if (onRoad) 120.0 else 250.0, fix.time)
+            if (next != null && next.stationId != old.stop.stationId && trip.stops.indexOf(next) > trip.stops.indexOf(old.stop)) {
+                val dOld = old.stop.at?.let { Geo.distanceM(it, fix.at) } ?: Double.MAX_VALUE
+                val dNext = next.at?.let { Geo.distanceM(it, fix.at) } ?: Double.MAX_VALUE
+                if (dNext < dOld) open = null
+            }
+        }
         if (open == null) {
             if (v <= SLOW) stopNear(trip, fix.at, if (onRoad) 120.0 else 250.0, fix.time)?.let { begin(trip, it, fix.time, plannedExit) }
             // Halt verpasst (GPS-Lücke), aber seit 20 s zu Fuß: der Halt, an dem zuletzt gefahren wurde.

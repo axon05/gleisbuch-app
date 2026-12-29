@@ -49,19 +49,27 @@ data class CandidateTrip(
 
     /** Wo der Zug laut Fahrplan um [time] sein müsste: zwischen zwei Halten nach Zeit geteilt. Für Tunnel. */
     fun expectedAt(time: Instant): LatLon? {
-        val known = ahead.filter { it.at != null && it.arrival != null }
-        if (known.isEmpty()) return null
-        if (time <= known.first().departure!!) return known.first().at
-        for ((a, b) in known.zipWithNext()) {
-            val dep = a.departure ?: continue
-            val arr = b.arrival ?: continue
-            if (time in dep..arr) {
-                val f = (time - dep) / (arr - dep).coerceAtLeast(1.seconds)
-                return Geo.lerp(a.at!!, b.at!!, f)
-            }
-            if (time < dep) return a.at
+        val line = timeline
+        if (line.start == null) return null
+        if (time <= line.leaves!!) return line.start
+        for (s in line.parts) {
+            if (time < s.dep) return s.from
+            if (time <= s.arr) return Geo.lerp(s.from, s.to, (time - s.dep) / s.takes)
         }
-        return known.last().at
+        return line.end
+    }
+
+    private class Part(val from: LatLon, val to: LatLon, val dep: Instant, val arr: Instant) {
+        val takes = (arr - dep).coerceAtLeast(1.seconds)
+    }
+    private class Timeline(val start: LatLon?, val leaves: Instant?, val end: LatLon?, val parts: List<Part>)
+
+    /** Der Fahrplan ab dem Einstieg, einmal aufbereitet: Das Modell fragt ihn für jede Ortung dutzende Male. */
+    private val timeline: Timeline by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val known = ahead.filter { it.at != null && it.arrival != null }
+        if (known.isEmpty()) Timeline(null, null, null, emptyList()) else Timeline(known.first().at, known.first().departure, known.last().at, known.zipWithNext().mapNotNull { (a, b) ->
+            Part(a.at!!, b.at!!, a.departure ?: return@mapNotNull null, b.arrival!!)
+        })
     }
 }
 

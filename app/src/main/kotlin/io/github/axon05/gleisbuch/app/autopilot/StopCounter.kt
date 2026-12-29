@@ -19,7 +19,59 @@ import kotlin.time.Instant
  * Eine Sekunde Bewegung, wie der Beschleunigungssensor sie spürt: [vibration] ist das Rütteln (Effektivwert der
  * Beschleunigung ohne Schwerkraft, m/s²). Im fahrenden Zug rüttelt es, im stehenden kaum, beim Gehen sehr.
  */
-data class MotionSample(val time: Instant, val vibration: Double)
+data class MotionSample(
+    val time: Instant,
+    val vibration: Double,
+    /** Wie gleichmäßig das Rütteln im Takt von Schritten kommt, 0 bis 1 (siehe [StepRhythm]). Null: nicht gemessen. */
+    val rhythm: Double? = null,
+) {
+    /** Geht da jemand? Stark rüttelt auch ein Handy in der Hand oder ein ruckelnder Zug, aber nur Schritte haben Takt. */
+    fun strides(walkAbove: Double): Boolean = vibration >= walkAbove && (rhythm == null || rhythm >= StepRhythm.STEADY)
+}
+
+/**
+ * Sucht den Takt im Rütteln: Schritte kommen alle 0,35 bis 0,75 s wieder, ein Schlag in der Weiche oder ein Daumen auf
+ * dem Bildschirm nicht. Gerechnet wird, wie ähnlich sich die letzten [WINDOW] Messwerte um einen Schritt verschoben sind.
+ */
+class StepRhythm {
+    private val recent = ArrayDeque<Pair<Double, Double>>()
+
+    /** Nimmt einen Messwert: Zeit in Sekunden und Betrag der Beschleunigung ohne Schwerkraft. */
+    fun add(seconds: Double, strength: Double) {
+        recent.addLast(seconds to strength)
+        while (recent.last().first - recent.first().first > WINDOW) recent.removeFirst()
+    }
+
+    /** 0 bis 1, null solange das Fenster nicht voll ist. */
+    fun score(): Double? {
+        val span = if (recent.isEmpty()) 0.0 else recent.last().first - recent.first().first
+        if (recent.size < MIN_SAMPLES || span < WINDOW * 0.8) return null
+        val step = span / (recent.size - 1)
+        val mean = recent.sumOf { it.second } / recent.size
+        val x = DoubleArray(recent.size) { recent[it].second - mean }
+        val power = x.sumOf { it * it } / x.size
+        if (power < 1e-6) return 0.0
+        fun alike(lag: Int): Double {
+            if (lag < 1 || lag >= x.size) return 0.0
+            var sum = 0.0
+            for (i in lag until x.size) sum += x[i] * x[i - lag]
+            return sum / (x.size - lag) / power
+        }
+        val from = (FASTEST / step).toInt().coerceAtLeast(2)
+        val to = (SLOWEST / step).toInt()
+        // Nur ein echter Gipfel zählt: Langsames Schaukeln ist sich bei jeder kleinen Verschiebung ähnlich.
+        return (from..to).filter { alike(it) >= alike(it - 1) && alike(it) >= alike(it + 1) }.maxOfOrNull { alike(it) }?.coerceIn(0.0, 1.0) ?: 0.0
+    }
+
+    companion object {
+        /** So lang ist das Fenster in Sekunden: gut sechs Schritte. */
+        const val WINDOW = 4.0
+        const val STEADY = 0.35
+        private const val MIN_SAMPLES = 40
+        private const val FASTEST = 0.35
+        private const val SLOWEST = 0.75
+    }
+}
 
 /**
  * Zählt Halte ohne GPS: fahren, stehen, wieder fahren. Ein Halt zählt, wenn das Fahrzeug vorher
@@ -48,7 +100,7 @@ class StopCounter(
         // Ein einzelner Schlag (Anfahrruck, Weiche, Tasche gegen die Tür) ist noch kein Spaziergang: Erst einige Sekunden
         // am Stück starkes Rütteln heißen Gehen. Bis dahin zählt der Schlag beim Fahren als Fahren; im Stand wartet er ab,
         // ob jemand aussteigt: Wer losläuft, beendet keinen Halt, er verlässt ihn.
-        walkRun = if (sample.vibration >= walkAbove) walkRun + 1 else 0
+        walkRun = if (sample.strides(walkAbove)) walkRun + 1 else 0
         if (sample.vibration >= walkAbove && walkRun < walkConfirm && phase == Phase.Standing) return null
         val s = if (sample.vibration >= walkAbove && walkRun < walkConfirm) sample.copy(vibration = rideAbove + 0.01) else sample
         if (s.vibration >= walkAbove) {
@@ -90,7 +142,7 @@ class StepSense(private val walkAbove: Double = 1.0) {
     private var said: Instant? = null
 
     fun onSample(sample: MotionSample): Boolean {
-        recent.addLast(sample.vibration >= walkAbove)
+        recent.addLast(sample.strides(walkAbove))
         while (recent.size > 8) recent.removeFirst()
         if (recent.count { it } < 5 || said?.let { sample.time - it < 5.seconds } == true) return false
         said = sample.time
@@ -113,16 +165,18 @@ class SensorMotionSource(private val context: Context, private val clock: () -> 
         var sum = 0.0
         var n = 0
         var windowStart = 0L
+        val rhythm = StepRhythm()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
                 val (x, y, z) = Triple(e.values[0], e.values[1], e.values[2])
                 sum += (x * x + y * y + z * z).toDouble()
                 n++
+                rhythm.add(e.timestamp / 1e9, sqrt((x * x + y * y + z * z).toDouble()))
                 if (windowStart == 0L) windowStart = e.timestamp
                 if (e.timestamp - windowStart >= 1_000_000_000L) {
                     // Gebündelt geliefert: die Zeit des Messwerts, nicht die der Zustellung.
                     val ago = (android.os.SystemClock.elapsedRealtimeNanos() - e.timestamp).coerceAtLeast(0L)
-                    trySend(MotionSample(clock() - (ago / 1_000_000L).milliseconds, sqrt(sum / n)))
+                    trySend(MotionSample(clock() - (ago / 1_000_000L).milliseconds, sqrt(sum / n), rhythm.score()))
                     sum = 0.0
                     n = 0
                     windowStart = e.timestamp

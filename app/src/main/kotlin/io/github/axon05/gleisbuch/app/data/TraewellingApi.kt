@@ -53,7 +53,10 @@ class TraewellingApi @Inject constructor(
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     val client: HttpClient = HttpClient(OkHttp) {
-        engine { addInterceptor(DemoMode.interceptor) }
+        engine {
+            addInterceptor(DemoMode.interceptor)
+            addInterceptor { chain -> SimulationGuard.local?.interceptor?.intercept(chain) ?: chain.proceed(chain.request()) }
+        }
         install(ContentNegotiation) { json(json) }
         install(HttpTimeout) { requestTimeoutMillis = 20_000 }
         install(NetworkLog)

@@ -166,7 +166,7 @@ internal class CinemaFrame {
 }
 
 /** Die Szenen in der Reihenfolge einer Reise. Bei [fork] liegt die Karte flach, und die Antworten sind Gleise. */
-internal enum class Scene(val fork: Boolean = false) { Search, Race, WhichTrain(true), Found, Riding, ExitCheck(true), WhichExit(true), Left, Review(true) }
+internal enum class Scene(val fork: Boolean = false) { Search, Race, WhichTrain(true), Found, Riding, ExitCheck(true), WhichExit(true), Left, Review(true), Missed(true) }
 
 /** So lange stehen die großen Sätze. */
 private const val FOUND_MS = 3_200L
@@ -174,7 +174,7 @@ private const val LEFT_MS = 4_000L
 
 /** Welche Szene zu welchem Zustand gehört. Große Momente gehen vor, danach zählt, was gerade gefragt ist. */
 internal fun sceneOf(s: JourneyState, sinceFound: Long, sinceLeft: Long): Scene = when (s) {
-    is JourneyState.Waiting -> if (s.prospects.isEmpty()) Scene.Search else Scene.Race
+    is JourneyState.Waiting -> if (s.missed != null) Scene.Missed else if (s.prospects.isEmpty()) Scene.Search else Scene.Race
     is JourneyState.WhichTrain -> if (s.quiet) Scene.Race else Scene.WhichTrain
     is JourneyState.OnTrain -> when {
         s.exitCheck?.visible == true -> Scene.ExitCheck
@@ -184,6 +184,7 @@ internal fun sceneOf(s: JourneyState, sinceFound: Long, sinceLeft: Long): Scene 
     is JourneyState.WhichExit -> Scene.WhichExit
     is JourneyState.Changing -> when {
         sinceLeft < LEFT_MS -> Scene.Left
+        s.missed != null -> Scene.Missed
         s.legs.any { it.review.isNotEmpty() } -> Scene.Review
         s.prospects.isEmpty() -> Scene.Search
         else -> Scene.Race
@@ -216,7 +217,7 @@ internal fun Cinema(state: JourneyState, viewModel: AutopilotViewModel, cues: St
             is JourneyState.WhichTrain -> state.options.firstOrNull { it.ruledOut == null }?.let { tint(it.trip.departure.line, it.trip.departure.product) }
             is JourneyState.OnTrain -> colors.primary
             else -> null
-        } ?: (state.legs.lastOrNull { it.review.isNotEmpty() } ?: leg)?.let { tint(it.trip.departure.line, it.trip.departure.product) } ?: colors.primary
+        } ?: state.missed?.options?.first()?.let { tint(it.trip.departure.line, it.trip.departure.product) } ?: (state.legs.lastOrNull { it.review.isNotEmpty() } ?: leg)?.let { tint(it.trip.departure.line, it.trip.departure.product) } ?: colors.primary
         // Gefunden: Ein Ring in der Farbe der Linie läuft einmal von dir aus durchs ganze Bild.
         val flash = remember { Animatable(0f) }
         LaunchedEffect(leg?.trip?.departure?.id) { if (leg != null && cues.sinceFound < 1_000) { flash.snapTo(1f); flash.animateTo(0f, tween(1_300)) } }
@@ -243,7 +244,7 @@ internal fun Cinema(state: JourneyState, viewModel: AutopilotViewModel, cues: St
                 contentAlignment = Alignment.BottomCenter, modifier = Modifier.weight(1f, fill = false), label = "scene",
             ) { (s, shown) ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = if (shown.fork) 24.dp else veil - 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    when (s) {
+                    if (shown == Scene.Missed) s.missed?.let { Missed(it, tint, onPick = viewModel::pick, onNone = viewModel::otherTrain) } else when (s) {
                         is JourneyState.Waiting -> {
                             if (shown == Scene.Race) Say(stringResource(R.string.say_checking), s.station?.name) else Say(
                                 s.station?.let { stringResource(R.string.say_at_station, it.name) } ?: stringResource(R.string.say_waiting),
@@ -416,6 +417,27 @@ private fun Ride(s: JourneyState.OnTrain, now: Instant, line: Color, cues: Stage
     AnimatedVisibility(s.progress?.let { it.remainingM <= 500 } == true && !s.inTunnel && exitAt == null) {
         Text(stringResource(R.string.ride_exit_here), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, color = colors.primary)
     }
+}
+
+/** Die Fahrt ist vorbei, aber zwei Linien passen gleich gut: Welche war es? Aufgebaut wie jede andere Frage. */
+@Composable
+internal fun Missed(m: io.github.axon05.gleisbuch.app.autopilot.MissedRide, tint: (String, String?) -> Color, onPick: (String) -> Unit, onNone: () -> Unit) {
+    Fork(
+        stringResource(R.string.missed_title), stringResource(R.string.missed_text),
+        m.options.map { o ->
+            val color = tint(o.trip.departure.line, o.trip.departure.product)
+            Track(o.trip.departure.id, color, onPick = { onPick(o.trip.departure.id) }) {
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(color).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text(lineLabel(o.trip.departure.line), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = inkOn(color))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(o.exit.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.missed_from, o.trip.stops[o.trip.boardIndex].name, clock(o.trip.departure.time)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+    ) { TextButton(onClick = onNone) { Text(stringResource(R.string.missed_none)) } }
 }
 
 @Composable

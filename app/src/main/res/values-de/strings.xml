@@ -749,6 +749,10 @@
     <string name="review_text_open">Eingecheckt bist du bis %s. Änderst du es, rechnet Träwelling die Punkte neu.</string>
     <string name="review_current">So eingetragen</string>
     <string name="review_note">Ausgestiegen in %s? Es war knapp.</string>
+    <string name="missed_title">Welche Linie war es?</string>
+    <string name="missed_text">Mehrere Linien passen zu deiner Fahrt. Tippe deine an, dann checke ich dich ein.</string>
+    <string name="missed_from">ab %1$s, %2$s</string>
+    <string name="missed_none">Keine davon</string>
     <string name="review_was">Es war %s</string>
     <string name="ride_about_time">ca.</string>
     <string name="ride_until_next">min bis %1$s, %2$s</string>

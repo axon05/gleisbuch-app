@@ -10,7 +10,7 @@ data class SamplingRequest(val interval: Duration, val highAccuracy: Boolean)
 
 /**
  * Ortungsplan nach Lage: genau nur in den Momenten, auf die es ankommt.
- * Zwischen zwei Halten auf freier Strecke reicht alle 45 Sekunden eine sparsame Ortung; der Akku fährt mit.
+ * Das GPS bleibt dabei durchgehend an: Einzelne grobe Ortungen dazwischen kosteten mehr falsche Fahrten als sie Akku sparten.
  */
 object Sampling {
     data class Situation(
@@ -31,19 +31,20 @@ object Sampling {
     fun plan(s: Situation): SamplingRequest = when {
         s.nearStation || s.legEdge -> PRECISE
         s.separating -> NORMAL
-        s.motion == Motion.Still -> RESTING
-        else -> SAVING
+        s.motion == Motion.Still -> SAVING
+        else -> NORMAL
     }
 
     /**
      * Plan aus dem Zustand der Fahrt. Am Bahnhof, bei der Frage nach dem Ausstieg und in den drei Minuten um
-     * jeden Halt genau; solange mehrere Züge möglich sind normal; sonst sparsam.
+     * jeden Halt genau, ebenso solange noch nichts eingecheckt ist; sonst alle 15 Sekunden.
      */
     fun forState(state: JourneyState, now: Instant, motion: Motion = Motion.Unknown): SamplingRequest = when (state) {
         // Noch kein Bahnhof in der Nähe (auf dem Weg dorthin): normal reicht.
         is JourneyState.Waiting -> if (state.station == null) NORMAL else PRECISE
         is JourneyState.Changing, is JourneyState.WhichExit -> PRECISE
-        is JourneyState.WhichTrain -> if (state.options.count { it.ruledOut == null } > 1) NORMAL else SAVING
+        // Noch nicht eingecheckt: Jetzt zählt jede Ortung. Auch wenn nur eine Fahrt übrig ist, denn das kann die falsche sein.
+        is JourneyState.WhichTrain -> PRECISE
         is JourneyState.OnTrain -> {
             // Nach Standort oder nach Fahrplan nah am Halt: Bei Verspätung stimmt nur der Standort.
             val nearStop = state.exitCheck != null || state.progress?.let { it.remainingM <= 600 } == true || state.leg.trip.ahead.drop(1).any { s ->
